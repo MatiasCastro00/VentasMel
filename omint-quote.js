@@ -3,9 +3,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   const province=$('quote-province'),category=$('quote-category'),plan=$('quote-plan'),members=$('quote-members'),discounts=$('quote-discounts'),result=$('quote-result'),pdfButton=$('quote-generate-pdf'),saleButton=$('quote-load-sale');
   let quote=null;
   let pinned=null;
-  let rates=null, checking=false, pending=null, priceGrant=null, needsAccess=false;
+  let rates=null, checking=false, pending=null;
   const source=$('quote-source'), syncButton=$('quote-sync');
-  const priceScope='https://www.googleapis.com/auth/drive.metadata.readonly';
+
   const pinButton=$('pin-quote'),comparison=$('quote-comparison');
   const message=value=>{quote=null;pdfButton.disabled=true;saleButton.disabled=true;result.textContent=value;renderComparison()};
   const restore=document.createElement('button');restore.type='button';restore.className='button outline hidden';restore.textContent='Restaurar 20 % PyME';restore.addEventListener('click',()=>addDiscount(true));$('quote-add-discount').before(restore);
@@ -53,27 +53,18 @@ document.addEventListener('DOMContentLoaded',()=>{
     comparison.classList.add('hidden');
     comparison.replaceChildren();
   }
-  function refreshPrices(authorize=false){
+  function refreshPrices(){
     if(pending)return pending;
-    pending=checkPrices(authorize).finally(()=>{pending=null});
+    pending=checkPrices().finally(()=>{pending=null});
     return pending;
   }
-  async function checkPrices(authorize){
+  async function checkPrices(){
     checking=true;
     syncButton.disabled=true;
-    source.textContent='Consultando la carpeta de precios…';
+    source.textContent='Cargando la lista de Omint…';
     calculate();
     try{
-      if(priceGrant && (priceGrant.owner!==state.userId || priceGrant.until<=Date.now()))priceGrant=null;
-      if(authorize){
-        const grant=await tokenFromGoogle(APP_GOOGLE_CLIENT_ID,priceScope);
-        if(!grant.scope?.split(' ').includes(priceScope))throw Error('Autorizá la consulta de la carpeta para cargar los precios.');
-        priceGrant={token:grant.access_token,until:Date.now()+Number(grant.expires_in)*1000,owner:state.userId};
-      }
-      const token=priceGrant?.token||state.token;
-      needsAccess=!token;
-      if(!token)throw Error('Conectá Google para consultar la lista de precios.');
-      const next=await loadOmintRates(token,rates);
+      const next=await loadOmintRates(rates);
       if(next!==rates){
         clearPin();
         const previous=province.value;
@@ -86,13 +77,10 @@ document.addEventListener('DOMContentLoaded',()=>{
       syncButton.classList.add('hidden');
       return true;
     }catch(error){
-      if(error.status===401 || (!priceGrant && [403,404].includes(error.status))){priceGrant=null;needsAccess=true}
-      if(error.emptyFolder && !priceGrant)needsAccess=true;
       rates=null;
       clearPin();
       renderedProvince=null;
-      source.textContent=needsAccess && !authorize?'Autorizá la consulta de la carpeta de precios en Google Drive.':error.message;
-      syncButton.textContent=needsAccess?'Conectar Google para consultar precios':'Reintentar consulta';
+      source.textContent=error.message;
       syncButton.classList.remove('hidden');
       return false;
     }finally{
@@ -180,7 +168,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.addEventListener('visibilitychange',refreshVisible);
   window.addEventListener('pageshow',refreshVisible);
   window.setInterval(()=>{if(rates)refreshVisible()},60000);
-  syncButton.addEventListener('click',()=>refreshPrices(needsAccess));
+  syncButton.addEventListener('click',()=>refreshPrices());
   for(const event of ['input','change']){province.addEventListener(event,syncSelectors);category.addEventListener(event,syncSelectors)}
   // El navegador puede restaurar valores sin emitir change al volver a la página.
   window.addEventListener('pageshow',syncSelectors);

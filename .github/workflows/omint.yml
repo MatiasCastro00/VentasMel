@@ -1,0 +1,47 @@
+name: Actualizar precios Omint
+on:
+  schedule:
+    - cron: '3-59/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-omint.cjs'
+      - '.github/workflows/omint.yml'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-omint
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Leer la carpeta pública
+        id: read
+        run: node scripts/sync-omint.cjs
+      - name: Publicar la lista o su estado de disponibilidad
+        if: always() && (steps.read.outcome == 'success' || steps.read.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git diff --quiet -- omint-rates.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- omint-rates.json
+            git commit -m 'Actualizar lista pública de Omint'
+            git push origin HEAD:main
+          fi
+          # Un push con GITHUB_TOKEN no inicia la publicación de Pages.
+          # Reintentar también si una publicación anterior quedó pendiente.
+          if ! curl -fsSL --max-time 20 "https://matiascastro00.github.io/VentasMel/omint-rates.json?rev=$(git rev-parse HEAD)" | cmp -s omint-rates.json -; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi

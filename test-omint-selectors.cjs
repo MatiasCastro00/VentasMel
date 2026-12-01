@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const XLSX = require('./vendor/xlsx.full.min.js');
+const {readOmintWorkbook,listWorkbooks} = require('./scripts/sync-omint.cjs');
 
 class Element {
   constructor(id = '') {
@@ -46,24 +47,22 @@ async function main() {
   document.getElementById = get;
   document.createElement = () => new Element();
   window.setInterval = () => {};
-  const localFile = process.argv[2];
-  let bytes = localFile ? fs.readFileSync(localFile) : sampleWorkbook(20);
-  let files = [{id:'first',name:'Lista.xls',version:'1',mimeType:'application/vnd.ms-excel'}];
-  let downloads = 0, loaded, fail = false;
+  const sample = (price,revision) => ({...readOmintWorkbook(sampleWorkbook(price)),revision,filename:'Lista.xls'});
+  let catalog = JSON.parse(fs.readFileSync('omint-rates.json','utf8'));
+  assert(!catalog.error && catalog.provinces.length > 1);
+  assert.deepEqual(listWorkbooks('<div class="flip-entries"><div class="flip-entry" id="entry-abc"><div class="flip-entry-title">Lista.xls</div></div></div>'),[{id:'abc',name:'Lista.xls'}]);
+  assert.deepEqual(listWorkbooks('<div class="flip-entries"></div>'),[]);
+  assert.throws(()=>listWorkbooks('<html></html>'));
+  let reads=0, loaded, fail=false;
   const context = {document,window,XLSX,Intl,console,URL,URLSearchParams,AbortSignal,
     Option: function(text,value) { this.text=text; this.value=value; },
     CustomEvent: function(type,options) { this.detail=options.detail; },
-    state:{token:'test'}, fetch:async (url,options) => {
+    fetch:async (url,options) => {
       assert.equal(options.cache,'no-store');
-      const endpoint = new URL(url);
-      if (endpoint.hostname === 'www.googleapis.com') {
-        assert.match(endpoint.searchParams.get('q'),/'1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC' in parents and trashed = false/);
-        return {ok:!fail, status:503,json:async () => ({files})};
-      }
-      assert.equal(endpoint.hostname,'drive.usercontent.google.com');
-      assert.equal(endpoint.searchParams.get('id'),files[0].id);
-      downloads++;
-      return {ok:true,arrayBuffer:async () => bytes};
+      assert.equal(url,'omint-rates.json');
+      assert.equal(options.headers,undefined);
+      reads++;
+      return {ok:!fail,json:async()=>structuredClone(catalog)};
     }
   };
   document.dispatchEvent = event => { loaded = event.detail.quote; };
@@ -71,7 +70,7 @@ async function main() {
   for (const file of ['omint-data.js','omint-quote.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
   await document.fire('DOMContentLoaded');
   await document.fire('omint:open');
-  assert.equal(downloads,1);
+  assert(reads > 0);
   const p=get('quote-province'), c=get('quote-category'), plan=get('quote-plan');
   assert(p.options.length>1 && c.disabled && plan.disabled);
   for (const province of p.options.slice(1)) {
@@ -94,27 +93,27 @@ async function main() {
   get('quote-discounts').querySelectorAll=()=>[{querySelector:selector=>({value:selector.includes('text')?'Bonificación':'20'})}];
   await plan.fire('change');
   await get('quote-load-sale').fire('click');
-  const expected = XLSX.read(bytes).Sheets['1'][localFile ? 'C17' : 'C4'].v;
+  const expected = catalog.groups[catalog.provinceGroup.AMBA].find(plan=>plan.category==='201602' && plan.name==='2500_24').rows[0].prices[1];
   assert.equal(loaded.base,expected); assert.equal(loaded.subtotal,Math.round(expected*.8)); assert.equal(loaded.iva,0);
   get('quote-include-iva').checked=true; await get('quote-include-iva').fire('change'); await get('quote-load-sale').fire('click');
   assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
   assert.equal(loaded.total,loaded.subtotal+loaded.iva);
   assert.match(get('quote-source').textContent,new RegExp(loaded.source));
-  assert.equal(downloads,1);
+  assert(reads > 0);
   await get('pin-quote').fire('click');
   const pinnedPdf=get('quote-comparison').children[1];
   let exported; context.downloadOmintPdf=async quote=>{exported=quote};
-  bytes=sampleWorkbook(999); files[0]={...files[0],id:'replacement'};
+  catalog=sample(999,'replacement');
   await pinnedPdf.fire('click');
   assert.equal(exported,undefined); assert(get('quote-comparison').classList.contains('hidden'));
   assert.match(get('quote-source').textContent,/precios cambiaron/);
   await get('quote-generate-pdf').fire('click');
   assert.equal(exported.base,999);
-  files[0].version='2'; bytes=sampleWorkbook(321); loaded=null;
+  catalog=sample(321,'edited'); loaded=null;
   await get('quote-load-sale').fire('click'); assert.equal(loaded,null);
   await get('quote-load-sale').fire('click'); assert.equal(loaded.base,321);
   fail=true; await document.fire('omint:open'); assert(get('quote-generate-pdf').disabled && get('quote-load-sale').disabled);
-  fail=false; files=[]; await document.fire('omint:open'); assert(p.disabled);
+  fail=false; catalog={error:'La carpeta está vacía.'}; await document.fire('omint:open'); assert(p.disabled);
   console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});
