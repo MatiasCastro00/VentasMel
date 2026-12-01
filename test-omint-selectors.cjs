@@ -1,38 +1,120 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-class Element {
-  constructor(id=''){this.id=id;this.listeners={};this.children=[];this.value='';this.disabled=false;this.classList={add(){},remove(){}}}
-  addEventListener(type,fn){(this.listeners[type]??=[]).push(fn)}
-  fire(type){for(const fn of this.listeners[type]||[])fn({target:this})}
-  replaceChildren(...items){this.children=items;if(this.id.startsWith('quote-')&&['quote-province','quote-category','quote-plan'].includes(this.id))this.value=items[0]?.value||''}
-  get options(){return this.children} append(...items){this.children.push(...items)} prepend(...items){this.children.unshift(...items)} before(){} setAttribute(){} querySelectorAll(){return []} focus(){} 
-}
-const ids=['include-iva','province','category','plan','members','discounts','result','generate-pdf','load-sale','add-discount','add-member','client-name'];
-const elements=Object.fromEntries(ids.map(id=>['quote-'+id,new Element('quote-'+id)]));
-elements['pin-quote']=new Element('pin-quote');
-elements['quote-comparison']=new Element('quote-comparison');
-const document={getElementById:id=>elements[id],createElement:()=>new Element(),addEventListener(type,fn){if(type==='DOMContentLoaded')this.init=fn}};
-const window=new Element();const context={document,window,Option:function(text,value){this.text=text;this.value=value},Intl,console};vm.createContext(context);
-vm.runInContext(fs.readFileSync('omint-data.js','utf8')+'\nthis.data=OMINT_DATA',context);vm.runInContext(fs.readFileSync('omint-quote.js','utf8'),context);document.init();
-const p=elements['quote-province'],c=elements['quote-category'],plan=elements['quote-plan'];
-assert(c.disabled&&plan.disabled);
-for(const province of context.data.provinces){p.value=province;p.fire('change');assert(!c.disabled,province);const categories=c.options.slice(1).map(o=>o.value);assert(categories.length,province);for(const category of categories){c.value=category;c.fire('input');assert(!plan.disabled,province+' '+category);assert(plan.options.length>1);plan.value=plan.options[1].value;plan.fire('change')}}
-p.value='AMBA';p.fire('change');c.value='201602';c.fire('change');plan.value='2500_24';p.value='Córdoba';p.fire('change');assert.equal(c.value,'201602');assert.equal(plan.value,'2500_24');
-c.value='B';c.fire('change');assert.equal(plan.value,'');assert(!plan.disabled);
-p.value='';p.fire('change');assert(c.disabled&&plan.disabled);
-p.value='Mendoza';window.fire('pageshow');assert(!c.disabled);c.value='B';c.fire('change');assert(!plan.disabled);
-console.log('Selectores verificados para todas las provincias, tipos, cambios y restauración.');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const XLSX = require('./vendor/xlsx.full.min.js');
 
-// El IVA se aplica después de los descuentos y se revierte al destildar.
-p.value='AMBA';p.fire('change');c.value=c.options[1].value;c.fire('change');plan.value=plan.options[1].value;
-const chosen=context.data.groups.AMBA.find(item=>item.category===c.value&&item.name===plan.value);
-const count=chosen.rows[0].min;
-elements['quote-members'].querySelectorAll=()=>Array.from({length:count},()=>({querySelector:selector=>selector==='select'?{value:'adult'}:{value:'30'}}));
-elements['quote-discounts'].querySelectorAll=()=>[{querySelector:selector=>({value:selector.includes('text')?'Bonificación':'20'})}];
-plan.fire('change');
-const withoutTax=elements['quote-result'].children[0].textContent;
-let loaded;document.dispatchEvent=event=>{loaded=event.detail.quote};context.CustomEvent=function(type,options){this.detail=options.detail};
-elements['quote-load-sale'].fire('click');const subtotal=loaded.total;assert.equal(loaded.iva,0);
-elements['quote-include-iva'].checked=true;elements['quote-include-iva'].fire('change');elements['quote-load-sale'].fire('click');
-assert.equal(loaded.subtotal,subtotal);assert.equal(loaded.iva,Math.round(subtotal*.105));assert.equal(loaded.total,subtotal+loaded.iva);assert(loaded.total>subtotal);
-elements['quote-include-iva'].checked=false;elements['quote-include-iva'].fire('change');assert.equal(elements['quote-result'].children[0].textContent,withoutTax);
-console.log('IVA opcional verificado sobre el subtotal con descuentos.');
+class Element {
+  constructor(id = '') {
+    this.id = id; this.listeners = {}; this.children = []; this.value = '';
+    const classes = new Set();
+    this.classList = {add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name)};
+  }
+  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  async fire(type) { await Promise.all((this.listeners[type] || []).map(fn => fn({target: this}))); }
+  replaceChildren(...items) {
+    this.children = items;
+    if (['quote-province','quote-category','quote-plan'].includes(this.id)) this.value = items[0]?.value || '';
+  }
+  get options() { return this.children; }
+  append(...items) { this.children.push(...items); }
+  prepend(...items) { this.children.unshift(...items); }
+  before() {} setAttribute() {} querySelectorAll() { return []; } focus() {}
+}
+
+function sampleWorkbook(price) {
+  const book = XLSX.utils.book_new();
+  const index = XLSX.utils.aoa_to_sheet([['Precios EMPRESAS'],['Vigentes a Mes de prueba'],['Provincia','Precios'],['AMBA','ver'],['Córdoba','ver']]);
+  index.B4.l = index.B5.l = {Target: "#'1'!A1"};
+  XLSX.utils.book_append_sheet(book,index,'Provincias');
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Planes 201602'],[null,'00 - 25','26 - 35','36 - 54','55 - 59','60 +',null,'Hijo 1','Hijo 2 o +'],
+    ['Plan 2500_24'],['1 a 10 cápitas',10,price,30,40,50,null,60,70],
+    ['11 a 99 cápitas',...Array(5).fill('Consultar con Producto'),null,'Consultar con Producto','Consultar con Producto'],
+    ['Planes B'],['Disponibles exclusivamente para Holdings de hasta 25 capitas inclusive.'],['Plan 2500_20',1,2,3,4,5,null,6,7]
+  ]);
+  XLSX.utils.book_append_sheet(book,sheet,'1');
+  return XLSX.write(book,{type:'buffer',bookType:'xls'});
+}
+
+async function main() {
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) elements.set(id,new Element(id));
+    return elements.get(id);
+  };
+  const document = new Element(), window = new Element();
+  document.getElementById = get;
+  document.createElement = () => new Element();
+  window.setInterval = () => {};
+  const localFile = process.argv[2];
+  let bytes = localFile ? fs.readFileSync(localFile) : sampleWorkbook(20);
+  let files = [{id:'first',name:'Lista.xls',version:'1',mimeType:'application/vnd.ms-excel'}];
+  let downloads = 0, loaded, fail = false;
+  const context = {document,window,XLSX,Intl,console,URL,URLSearchParams,AbortSignal,
+    Option: function(text,value) { this.text=text; this.value=value; },
+    CustomEvent: function(type,options) { this.detail=options.detail; },
+    state:{token:'test'}, fetch:async (url,options) => {
+      assert.equal(options.cache,'no-store');
+      const endpoint = new URL(url);
+      if (endpoint.hostname === 'www.googleapis.com') {
+        assert.match(endpoint.searchParams.get('q'),/'1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC' in parents and trashed = false/);
+        return {ok:!fail, status:503,json:async () => ({files})};
+      }
+      assert.equal(endpoint.hostname,'drive.usercontent.google.com');
+      assert.equal(endpoint.searchParams.get('id'),files[0].id);
+      downloads++;
+      return {ok:true,arrayBuffer:async () => bytes};
+    }
+  };
+  document.dispatchEvent = event => { loaded = event.detail.quote; };
+  vm.createContext(context);
+  for (const file of ['omint-data.js','omint-quote.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
+  await document.fire('DOMContentLoaded');
+  await document.fire('omint:open');
+  assert.equal(downloads,1);
+  const p=get('quote-province'), c=get('quote-category'), plan=get('quote-plan');
+  assert(p.options.length>1 && c.disabled && plan.disabled);
+  for (const province of p.options.slice(1)) {
+    p.value=province.value; await p.fire('change');
+    assert(!c.disabled,province.value);
+    for (const category of c.options.slice(1)) {
+      c.value=category.value; await c.fire('input'); assert(!plan.disabled);
+      assert(plan.options.length>1);
+    }
+  }
+  p.value='AMBA'; await p.fire('change');
+  c.value='201602'; await c.fire('change'); plan.value='2500_24';
+  p.value='Córdoba'; await p.fire('change');
+  assert.equal(c.value,'201602'); assert.equal(plan.value,'2500_24');
+  c.value='B'; await c.fire('change'); assert.equal(plan.value,'');
+  p.value=''; await p.fire('change'); assert(c.disabled && plan.disabled);
+  p.value='AMBA'; await window.fire('pageshow');
+  c.value='201602'; await c.fire('change'); plan.value='2500_24';
+  get('quote-members').querySelectorAll=()=>[{querySelector:selector=>selector==='select'?{value:'adult'}:{value:'30'}}];
+  get('quote-discounts').querySelectorAll=()=>[{querySelector:selector=>({value:selector.includes('text')?'Bonificación':'20'})}];
+  await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  const expected = XLSX.read(bytes).Sheets['1'][localFile ? 'C17' : 'C4'].v;
+  assert.equal(loaded.base,expected); assert.equal(loaded.subtotal,Math.round(expected*.8)); assert.equal(loaded.iva,0);
+  get('quote-include-iva').checked=true; await get('quote-include-iva').fire('change'); await get('quote-load-sale').fire('click');
+  assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
+  assert.equal(loaded.total,loaded.subtotal+loaded.iva);
+  assert.match(get('quote-source').textContent,new RegExp(loaded.source));
+  assert.equal(downloads,1);
+  await get('pin-quote').fire('click');
+  const pinnedPdf=get('quote-comparison').children[1];
+  let exported; context.downloadOmintPdf=async quote=>{exported=quote};
+  bytes=sampleWorkbook(999); files[0]={...files[0],id:'replacement'};
+  await pinnedPdf.fire('click');
+  assert.equal(exported,undefined); assert(get('quote-comparison').classList.contains('hidden'));
+  assert.match(get('quote-source').textContent,/precios cambiaron/);
+  await get('quote-generate-pdf').fire('click');
+  assert.equal(exported.base,999);
+  files[0].version='2'; bytes=sampleWorkbook(321); loaded=null;
+  await get('quote-load-sale').fire('click'); assert.equal(loaded,null);
+  await get('quote-load-sale').fire('click'); assert.equal(loaded.base,321);
+  fail=true; await document.fire('omint:open'); assert(get('quote-generate-pdf').disabled && get('quote-load-sale').disabled);
+  fail=false; files=[]; await document.fire('omint:open'); assert(p.disabled);
+  console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
+}
+main().catch(error=>{console.error(error);process.exitCode=1});

@@ -33,17 +33,17 @@
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jszip.min.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="omint-data.js?v=20261106omint" defer></script>
+  <script src="omint-data.js?v=20261201" defer></script>
   <script src="vendor/pdf-lib.min.js" defer></script>
   <script src="omint-logo-data.js" defer></script>
-  <script src="omint-pdf.js?v=20261114iva-20261106download" defer></script>
-  <script src="omint-quote.js?v=20261125e" defer></script>
+  <script src="omint-pdf.js?v=20261201" defer></script>
+  <script src="omint-quote.js?v=20261201" defer></script>
   <script src="excel.js?v=20261113local" defer></script>
   <script src="vendor/pdf.worker.classic.js" defer></script>
   <script src="vendor/pdf.classic.js" defer></script>
   <script src="quote.js?v=20261113local" defer></script>
   <script src="sales-search.js?v=20261125i" defer></script>
-  <script src="app.js?v=20261125i" defer></script>
+  <script src="app.js?v=20261201" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -276,7 +276,7 @@
               <use class="piece-sheet" href="#art-sheet"></use>
               <use class="piece-pencil" href="#art-pencil"></use>
             </svg>
-          </header><div class="panel omint-quote"><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option></select></label><label>Provincia<select id="quote-province"><option value="">Elegí una provincia</option></select></label><label>Tipo de plan<select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discounts" class="omint-members-list"></div></div><label class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos</label><div id="quote-result" class="omint-result" aria-live="polite">Elegí provincia y plan para comenzar.</div><section class="quote-compare"><button id="pin-quote" type="button" class="button outline" disabled>Fijar plan para comparar</button><div id="quote-comparison" class="hidden" aria-live="polite"></div></section><div class="omint-pdf-actions"><label>Nombre del potencial asociado<input id="quote-client-name" type="text" placeholder="Nombre para la cotización"></label><button class="button outline" id="quote-load-sale" type="button" disabled>Cargar como venta</button><button class="button primary" id="quote-generate-pdf" type="button" disabled>Generar PDF</button></div><p class="muted">Precios de Omint Empresas vigentes a noviembre de 2026. Marcá la opción de IVA para incluirlo en el total.</p></div></section>
+          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Consultar lista en Drive</button><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option></select></label><label>Provincia<select id="quote-province"><option value="">Elegí una provincia</option></select></label><label>Tipo de plan<select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discounts" class="omint-members-list"></div></div><label class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos</label><div id="quote-result" class="omint-result" aria-live="polite">Elegí provincia y plan para comenzar.</div><section class="quote-compare"><button id="pin-quote" type="button" class="button outline" disabled>Fijar plan para comparar</button><div id="quote-comparison" class="hidden" aria-live="polite"></div></section><div class="omint-pdf-actions"><label>Nombre del potencial asociado<input id="quote-client-name" type="text" placeholder="Nombre para la cotización"></label><button class="button outline" id="quote-load-sale" type="button" disabled>Cargar como venta</button><button class="button primary" id="quote-generate-pdf" type="button" disabled>Generar PDF</button></div></div></section>
         <section id="create-view" class="view hidden" aria-labelledby="create-title"><header class="chapter-heading">
             <div class="chapter-copy"><h1 id="create-title">Modificar prepagas<span class="accent">.</span></h1><p id="prepaga-seller" class="hidden"></p><p class="lead">Consultá cuántas ventas tiene cada prepaga y administrá sus pestañas.</p></div>
             <svg class="chapter-art art-file" viewBox="0 0 144 94" aria-hidden="true" focusable="false">

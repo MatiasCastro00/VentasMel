@@ -88,6 +88,7 @@ function showView(view){
   }
   updateGoogleSessionUI();
   if(view==='search')renderResults();
+  if(view==='quote')document.dispatchEvent(new Event('omint:open'));
   if(view==='create'){
     const seller=$('prepaga-seller');
     seller.classList.toggle('hidden',!isLeaderBook());
@@ -124,9 +125,9 @@ function sourceStatus(title=''){
   if(google&&!team)$('open-sheet').href=`https://docs.google.com/spreadsheets/d/${state.sheetId}/edit`;
 }
 function sheetIdFromLink(value){const match=value.trim().match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);if(!match)throw Error('Pegá un enlace válido de Google Sheets.');return match[1]}
-function tokenFromGoogle(clientId){return new Promise((resolve,reject)=>{
+function tokenFromGoogle(clientId,scope=SCOPES){return new Promise((resolve,reject)=>{
   if(!window.google?.accounts?.oauth2)return reject(Error('Google todavía no cargó. Esperá un momento e intentá de nuevo.'));
-  const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope:SCOPES,callback:r=>r.error?reject(Error(r.error_description||r.error)):resolve(r),error_callback:e=>reject(Error(e.message||'No se completó el inicio de sesión.'))});
+  const client=google.accounts.oauth2.initTokenClient({client_id:clientId,scope,callback:r=>r.error?reject(Error(r.error_description||r.error)):resolve(r),error_callback:e=>reject(Error(e.message||'No se completó el inicio de sesión.'))});
   client.requestAccessToken({prompt:'select_account'});
 })}
 async function googleFetch(url,options={}){
