@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const money=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(value);
   function comparisonContext(){
     const values=root=>[...root.querySelectorAll('input,select')].map(field=>field.value);
-    return JSON.stringify([province.value,values(members),values(discounts),$('quote-include-iva').checked]);
+    return JSON.stringify([province.value,values(members),values(discounts),$('quote-include-iva').checked,$('quote-include-iibb').checked]);
   }
   function renderComparison(){
     pinButton.disabled=!quote;
@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     pdf.disabled=checking;
     pdf.addEventListener('click',()=>withCurrentPrices(first,true,generatePdf));
     const difference=document.createElement('p');
-    difference.textContent='Elegí otro plan para comparar con los mismos integrantes, descuentos e IVA.';
+    difference.textContent='Elegí otro plan para comparar con los mismos integrantes, descuentos e impuestos.';
     comparison.replaceChildren(line,pdf,difference);
     if(other){
       const delta=quote.total-first.total;
@@ -202,9 +202,15 @@ document.addEventListener('DOMContentLoaded',()=>{
       }
     }
     if(fixedCents>afterPercent*100)return message('Los descuentos no pueden superar el valor de la cuota.');
-    const subtotal=(afterPercent*100-fixedCents)/100,ivaRate=$('quote-include-iva').checked?10.5:0,iva=Math.round(subtotal*ivaRate/100),final=subtotal+iva;quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,total:final};pdfButton.disabled=false;saleButton.disabled=false;
+    const subtotal=(afterPercent*100-fixedCents)/100;
+    const ivaRate=$('quote-include-iva').checked?10.5:0;
+    const iibbRate=$('quote-include-iibb').checked?4:0;
+    const iva=Math.round(subtotal*ivaRate/100);
+    const iibb=Math.round(subtotal*iibbRate/100);
+    const final=subtotal+iva+iibb;
+    quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,iibbRate,iibb,total:final};pdfButton.disabled=false;saleButton.disabled=false;
     const totalDiscount=[percentPoints?percentPoints/100+'%':'',fixedCents?money(fixedCents/100):''].filter(Boolean).join(' + ')||'0%';
-    result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate?' e IVA':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalDiscount} · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
+    result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate||iibbRate?' e impuestos':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalDiscount} · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
     const breakdown=document.createElement('div');breakdown.className='omint-capita-breakdown';const heading=document.createElement('b');heading.textContent='Importe por cápita';breakdown.append(heading);
     // Distribuir el subtotal según el precio de cada integrante, incluido el redondeo.
     const units=Number.isInteger(subtotal)?1:100;
@@ -214,7 +220,13 @@ document.addEventListener('DOMContentLoaded',()=>{
       const cumulativeShare=base?Math.round(subtotal*units*cumulativePrice/base):0;
       const memberSubtotal=(cumulativeShare-allocated)/units;
       allocated=cumulativeShare;
-      const item=document.createElement('div');item.className='omint-capita-row';const childIndex=people.slice(0,index+1).filter(person=>person.kind==='child').length;const label=people[index].kind==='child'?`Hijo ${childIndex}`:'Adulto / familiar';const title=document.createElement('span');title.textContent=`${index+1}. ${label} · ${people[index].age} años`;const amount=document.createElement('span');amount.textContent=`${money(price)} → ${money(memberSubtotal)} con descuentos`;item.append(title,amount);breakdown.append(item)});const tax=document.createElement('span');tax.textContent=ivaRate?`Subtotal con descuentos: ${money(subtotal)} · IVA (10,5 %): ${money(iva)}`:'IVA no incluido';result.append(strong,note,tax,breakdown);
+      const item=document.createElement('div');item.className='omint-capita-row';const childIndex=people.slice(0,index+1).filter(person=>person.kind==='child').length;const label=people[index].kind==='child'?`Hijo ${childIndex}`:'Adulto / familiar';const title=document.createElement('span');title.textContent=`${index+1}. ${label} · ${people[index].age} años`;const amount=document.createElement('span');amount.textContent=`${money(price)} → ${money(memberSubtotal)} con descuentos`;item.append(title,amount);breakdown.append(item)});
+    const taxes=[];
+    if(ivaRate)taxes.push(`IVA (10,5 %): ${money(iva)}`);
+    if(iibbRate)taxes.push(`Ingresos Brutos (4 %): ${money(iibb)}`);
+    const tax=document.createElement('span');
+    tax.textContent=taxes.length?[`Subtotal con descuentos: ${money(subtotal)}`,...taxes].join(' · '):'Sin impuestos agregados';
+    result.append(strong,note,tax,breakdown);
     quote.source=rates.source;
     renderComparison();
   }
@@ -231,6 +243,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.addEventListener('pageshow',syncSelectors);
   category.addEventListener('focus',syncSelectors);plan.addEventListener('focus',syncSelectors);
   syncSelectors();
+  $('quote-include-iibb').addEventListener('change',calculate);
   $('quote-include-iva').addEventListener('change',calculate);plan.addEventListener('change',calculate);$('quote-add-member').addEventListener('click',addMember);$('quote-add-discount').addEventListener('click',()=>addDiscount());
   pdfButton.addEventListener('click',()=>withCurrentPrices(quote,false,generatePdf));
   saleButton.addEventListener('click',()=>withCurrentPrices(quote,false,selected=>{

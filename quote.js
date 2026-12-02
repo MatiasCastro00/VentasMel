@@ -33,7 +33,7 @@ function parseAvalian(lines) {
 
 function parseOmint(lines) {
   const result = { provider: 'Omint', name: '', plan: '', value: null, discounts: [], capitas: null };
-  let province = '', finalTotal = null, subtotal = null, iva = 0;
+  let province = '', finalTotal = null, subtotal = null, iva = 0, iibb = 0;
   for (const text of lines) {
     const normalized = plain(text);
     if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
@@ -42,6 +42,7 @@ function parseOmint(lines) {
     else if (normalized.startsWith('VALOR DEL PLAN')) { result.value = amount(text); const match = normalized.match(/\((\d+) CAPITAS\)/); if (match) result.capitas = Number(match[1]); }
     else if (normalized.startsWith('SUBTOTAL CON DESCUENTOS')) subtotal = amount(text);
     else if (normalized.startsWith('IVA (')) iva = amount(text) ?? 0;
+    else if (/^INGRESOS BRUTOS \(4\s*%\)\s*\$/.test(normalized)) iibb = amount(text) ?? 0;
     else if (normalized.startsWith('TOTAL A PAGAR')) finalTotal = amount(text);
     else if (normalized.startsWith('MONTO FIJO ·') || /\(\s*\d+(?:[.,]\d+)?%\s*\)/.test(text)) {
       const value = amount(text.slice(text.lastIndexOf('$')));
@@ -56,7 +57,7 @@ function parseOmint(lines) {
     const previous = result.discounts.slice(0, -1).reduce((sum, value) => sum + value, 0);
     result.discounts[result.discounts.length - 1] = Math.max(0, Math.round((result.value - net - previous) * 100) / 100);
   }
-  result.value += iva;
+  result.value += iva + iibb;
   return result;
 }
 

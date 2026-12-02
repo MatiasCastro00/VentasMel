@@ -548,7 +548,7 @@ async function loadOmintQuoteAsSale(event){
   if(!(await selectSaleSeller()))return;
   let sheet=state.sheets.find(item=>item.title.toLocaleLowerCase()==='omint');
   if(!sheet){$('new-sheet-name').value='Omint';await createSheet({preventDefault(){}});sheet=state.sheets.find(item=>item.title.toLocaleLowerCase()==='omint');if(!sheet)return}
-  resetSaleForm();const form=$('sale-form');form.elements.prepaga.value=sheet.title;form.elements.capitas.value=String(quote.count);form.elements.plan.value=`Omint ${quote.plan} (${quote.province})`;form.elements.valor.value=String(quote.base+(quote.iva||0));form.elements.nombre.value=name;
+  resetSaleForm();const form=$('sale-form');form.elements.prepaga.value=sheet.title;form.elements.capitas.value=String(quote.count);form.elements.plan.value=`Omint ${quote.plan} (${quote.province})`;form.elements.valor.value=String(quote.base+(quote.iva||0)+(quote.iibb||0));form.elements.nombre.value=name;
   $('discount-list').replaceChildren();quote.reductions.forEach(item=>addDiscount(String(item.amount)));
   $('quote-status').textContent=`Cotización Omint de ${quote.province} cargada: ${quote.count} cápitas y ${quote.reductions.length} descuento${quote.reductions.length===1?'':'s'}. Completá los datos del cliente y revisá el importe antes de guardar.`;
   updateGain();showView('add');

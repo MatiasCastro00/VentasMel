@@ -103,8 +103,17 @@ async function main() {
   await get('quote-load-sale').fire('click');
   const expected = catalog.groups[catalog.provinceGroup.AMBA].find(plan=>plan.category==='201602' && plan.name==='2500_24').rows[0].prices[1];
   assert.equal(loaded.base,expected); assert.equal(loaded.subtotal,Math.round(expected*.8)); assert.equal(loaded.iva,0);
+  assert.equal(loaded.iibb,0);
+  await get('pin-quote').fire('click');
+  const iibbToggle=get('quote-include-iibb');
+  iibbToggle.checked=true;await iibbToggle.fire('change');await get('quote-load-sale').fire('click');
+  assert.match(get('quote-comparison').textContent,/Cambiaste las condiciones/);
+  assert.equal(loaded.iibb,Math.round(loaded.subtotal*.04));
+  assert.equal(loaded.total,loaded.subtotal+loaded.iibb);
   get('quote-include-iva').checked=true; await get('quote-include-iva').fire('change'); await get('quote-load-sale').fire('click');
   assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
+  assert.equal(loaded.total,loaded.subtotal+loaded.iva+loaded.iibb);
+  iibbToggle.checked=false;await iibbToggle.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.total,loaded.subtotal+loaded.iva);
   assert.match(get('quote-source').textContent,new RegExp(loaded.source));
   await get('quote-add-discount').fire('click');

@@ -27,6 +27,13 @@ const mixed = parseQuoteLines([...omint, '(20%) Afiliación PyME -$100.000',
   'IVA (10,5 %) $31.500', 'TOTAL A PAGAR $331.499,50']);
 assert.deepEqual(mixed.discounts, [100000, 100000.5]);
 assert.equal(mixed.value - mixed.discounts.reduce((sum, value) => sum + value, 0), 331499.5);
+for (const [iva, total] of [[[], 416000], [['IVA (10,5 %) $42.000'], 458000]]) {
+  const imported = parseQuoteLines([...omint, 'Monto fijo · Promoción -$100.000',
+    'Subtotal con descuentos $400.000', ...iva, 'Ingresos Brutos (4 %) $16.000',
+    'TOTAL A PAGAR $' + total]);
+  assert.deepEqual(imported.discounts, [100000]);
+  assert.equal(imported.value - imported.discounts[0], total);
+}
 assert.deepEqual(parseQuoteLines([...omint, 'Afiliación PyME (20%) -$100.000',
   'TOTAL A PAGAR $400.000']).discounts, [100000]);
 assert.throws(() => parseQuoteLines(['Datos personales Plan a cotizar: AS 200 SC', 'Precio Total $100']), /Avalian/);
