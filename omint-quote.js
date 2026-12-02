@@ -156,6 +156,14 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(pyme){discounts.prepend(row);restore.classList.add('hidden')}else discounts.append(row);
     calculate();if(!pyme)name.focus();
   }
+  function parseFixedAmount(raw){
+    // Tres dígitos después del separador forman un grupo de miles. Uno o dos indican centavos.
+    const argentina=/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/;
+    const internacional=/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/;
+    if(argentina.test(raw))return Number(raw.replaceAll('.','').replace(',','.'));
+    if(internacional.test(raw))return Number(raw.replaceAll(',',''));
+    return null;
+  }
   function calculate(){
     if(checking||!rates)return message(checking?'Verificando precios…':'Esperando la lista de precios de Drive.');
     const chosen=selectedPlans().find(item=>item.category===category.value&&item.name===plan.value);
@@ -178,8 +186,8 @@ document.addEventListener('DOMContentLoaded',()=>{
       const raw=row.querySelector('.omint-discount-value').value.trim();
       if(!name)return message('Completá el motivo de cada descuento.');
       if(row.querySelector('select')?.value==='amount'){
-        if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw))return message('Ingresá un monto fijo en pesos, por ejemplo 100.000 o 100.000,50.');
-        const amount=Number(raw.replaceAll('.','').replace(',','.'));
+        const amount=parseFixedAmount(raw);
+        if(amount===null)return message('Ingresá un monto fijo en pesos, por ejemplo 101268 o 101.268,50.');
         fixedCents+=Math.round(amount*100);
         reductions.push({name,amount});
       }else{

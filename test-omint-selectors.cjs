@@ -111,11 +111,19 @@ async function main() {
   const extra=discounts.children[1], [reason,type,field]=extra.children, value=field.children[0];
   reason.value='Promoción';type.value='amount';await type.fire('change');
   assert(get('quote-load-sale').disabled);
-  value.value='100.000,50';await value.fire('input');
-  await get('quote-load-sale').fire('click');
-  assert.equal(loaded.reductions[1].amount,100000.50);
-  assert.equal(loaded.subtotal,Math.round(expected*.8)-100000.50);
-  assert.equal(loaded.total,loaded.subtotal+Math.round(loaded.subtotal*.105));
+  for(const [raw,amount] of [['101,268',101268],['101.268',101268],['101268',101268],
+    ['100.000,50',100000.50],['100,000.50',100000.50],['101,26',101.26],['101.26',101.26]]){
+    value.value=raw;await value.fire('input');
+    assert.equal(get('quote-load-sale').disabled,false,raw);
+    await get('quote-load-sale').fire('click');
+    assert.equal(loaded.reductions[1].amount,amount,raw);
+    assert.equal(loaded.subtotal,Math.round(expected*.8)-amount,raw);
+    assert.equal(loaded.total,loaded.subtotal+Math.round(loaded.subtotal*.105),raw);
+  }
+  for(const raw of ['101,26,8','101.268,500','-101268']){
+    value.value=raw;await value.fire('input');
+    assert(get('quote-load-sale').disabled && get('quote-generate-pdf').disabled,raw);
+  }
   value.value=String(expected);await value.fire('input');
   assert(get('quote-load-sale').disabled && get('quote-generate-pdf').disabled);
   discounts.children=[extra];
