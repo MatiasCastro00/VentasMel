@@ -21,6 +21,14 @@ for (const lines of [[], ['Documento cualquiera'], ...sancor.map(line => [line])
 }
 assert.throws(() => parseQuoteLines([...sancor.slice(0, 2), 'Valor de plan sin importe']), /No se pudieron leer/);
 assert.equal(parseQuoteLines(['Omint', 'Cotización de Persona de prueba', 'Plan: 2500', 'Valor del plan (2 cápitas) $100.000,00']).provider, 'Omint');
+const omint = ['Omint', 'Plan: 2500', 'Valor del plan (2 cápitas) $500.000'];
+const mixed = parseQuoteLines([...omint, '(20%) Afiliación PyME -$100.000',
+  'Monto fijo · Promoción -$100.000,50', 'Subtotal con descuentos $299.999,50',
+  'IVA (10,5 %) $31.500', 'TOTAL A PAGAR $331.499,50']);
+assert.deepEqual(mixed.discounts, [100000, 100000.5]);
+assert.equal(mixed.value - mixed.discounts.reduce((sum, value) => sum + value, 0), 331499.5);
+assert.deepEqual(parseQuoteLines([...omint, 'Afiliación PyME (20%) -$100.000',
+  'TOTAL A PAGAR $400.000']).discounts, [100000]);
 assert.throws(() => parseQuoteLines(['Datos personales Plan a cotizar: AS 200 SC', 'Precio Total $100']), /Avalian/);
 
 // Optional integration check against a local reference, without storing personal PDFs.

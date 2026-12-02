@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const message=value=>{quote=null;pdfButton.disabled=true;saleButton.disabled=true;result.textContent=value;renderComparison()};
   const restore=document.createElement('button');restore.type='button';restore.className='button outline hidden';restore.textContent='Restaurar 20 % PyME';restore.addEventListener('click',()=>addDiscount(true));$('quote-add-discount').before(restore);
   const options=(select,placeholder,values)=>select.replaceChildren(new Option(placeholder,''),...values.map(value=>new Option(value,value)));
-  const money=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(value);
+  const money=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(value);
   function comparisonContext(){
     const values=root=>[...root.querySelectorAll('input,select')].map(field=>field.value);
     return JSON.stringify([province.value,values(members),values(discounts),$('quote-include-iva').checked]);
@@ -128,13 +128,33 @@ document.addEventListener('DOMContentLoaded',()=>{
     const remove=document.createElement('button');remove.type='button';remove.className='button outline';remove.textContent='Quitar';remove.setAttribute('aria-label','Quitar integrante');remove.addEventListener('click',()=>{row.remove();calculate()});
     kind.addEventListener('change',calculate);age.addEventListener('input',calculate);row.append(kind,age,remove);members.append(row);calculate();age.focus();
   };
-  function addDiscount(fixed=false){
+  function addDiscount(pyme=false){
     const row=document.createElement('div');row.className='omint-member omint-discount';
-    const name=document.createElement('input');name.type='text';name.maxLength=80;name.placeholder='Motivo del descuento';name.setAttribute('aria-label','Motivo del descuento');name.value=fixed?'Afiliación PyME (1 año)':'';name.readOnly=fixed;
-    const percent=document.createElement('input');percent.type='number';percent.min='0';percent.max='100';percent.step='0.01';percent.placeholder='%';percent.setAttribute('aria-label','Porcentaje de descuento');percent.value=fixed?'20':'';percent.readOnly=fixed;
-    const action=document.createElement('button');action.type='button';action.className='button outline';action.textContent='Quitar';action.addEventListener('click',()=>{row.remove();if(fixed)restore.classList.remove('hidden');calculate()});
-    const percentField=document.createElement('div');percentField.className='omint-percent-field';const suffix=document.createElement('span');suffix.textContent='%';suffix.setAttribute('aria-hidden','true');percentField.append(percent,suffix);
-    name.addEventListener('input',calculate);percent.addEventListener('input',calculate);row.append(name,percentField,action);if(fixed){discounts.prepend(row);restore.classList.add('hidden')}else discounts.append(row);calculate();if(!fixed)name.focus();
+    const name=document.createElement('input');name.type='text';name.maxLength=80;name.placeholder='Motivo del descuento';name.setAttribute('aria-label','Motivo del descuento');name.value=pyme?'Afiliación PyME (1 año)':'';name.readOnly=pyme;
+    const type=document.createElement('select');
+    type.setAttribute('aria-label','Tipo de descuento');
+    type.replaceChildren(new Option('Porcentaje','percent'),new Option('Monto fijo','amount'));
+    const value=document.createElement('input');
+    value.type='number';value.min='0';value.max='100';value.step='0.01';value.inputMode='decimal';
+    value.placeholder='0';value.setAttribute('aria-label','Porcentaje de descuento');value.value=pyme?'20':'';value.readOnly=pyme;
+    value.className='omint-discount-value';
+    const field=document.createElement('div');field.className='omint-percent-field';
+    const unit=document.createElement('span');unit.textContent='%';unit.setAttribute('aria-hidden','true');field.append(value,unit);
+    type.addEventListener('change',()=>{
+      const pesos=type.value==='amount';
+      value.type=pesos?'text':'number';
+      value.value='';value.placeholder=pesos?'Ej. 100.000':'0';
+      value.setAttribute('aria-label',pesos?'Monto fijo en pesos':'Porcentaje de descuento');
+      unit.textContent=pesos?'$':'%';
+      calculate();value.focus();
+    });
+    const action=document.createElement('button');action.type='button';action.className='button outline';action.textContent='Quitar';action.addEventListener('click',()=>{row.remove();if(pyme)restore.classList.remove('hidden');calculate()});
+    name.addEventListener('input',calculate);value.addEventListener('input',calculate);
+    row.append(name);
+    if(!pyme){row.classList.add('omint-custom-discount');row.append(type)}
+    row.append(field,action);
+    if(pyme){discounts.prepend(row);restore.classList.add('hidden')}else discounts.append(row);
+    calculate();if(!pyme)name.focus();
   }
   function calculate(){
     if(checking||!rates)return message(checking?'Verificando precios…':'Esperando la lista de precios de Drive.');
@@ -151,13 +171,42 @@ document.addEventListener('DOMContentLoaded',()=>{
     let childNumber=0,total=0;const detail=[];
     for(const person of people){let index;if(person.kind==='child')index=childNumber++===0?5:6;else index=person.age<=25?0:person.age<=35?1:person.age<=54?2:person.age<=59?3:4;
       const price=tier.prices[index];if(price===null)return message('Para este tramo, consultá con Producto.');total+=price;detail.push(price)}
-    const reductions=[...discounts.querySelectorAll('.omint-discount')].map(row=>({name:row.querySelector('input[type="text"]').value.trim(),percent:Number(row.querySelector('input[type="number"]').value),filled:row.querySelector('input[type="number"]').value!==''}));
-    if(reductions.some(item=>!item.name||!item.filled||!Number.isFinite(item.percent)||item.percent<0||item.percent>100))return message('Completá el motivo y el porcentaje de cada descuento.');
-    const totalPercent=reductions.reduce((sum,item)=>sum+item.percent,0);if(totalPercent>100)return message('La suma de descuentos no puede superar el 100 %.');
-    const base=total,subtotal=Math.round(base*(1-totalPercent/100)),ivaRate=$('quote-include-iva').checked?10.5:0,iva=Math.round(subtotal*ivaRate/100),final=subtotal+iva;quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,total:final};pdfButton.disabled=false;saleButton.disabled=false;
-    result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate?' e IVA':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalPercent}% · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
+    const base=total,reductions=[];
+    let percentPoints=0,fixedCents=0,afterPercent=base;
+    for(const row of discounts.querySelectorAll('.omint-discount')){
+      const name=row.querySelector('input').value.trim();
+      const raw=row.querySelector('.omint-discount-value').value.trim();
+      if(!name)return message('Completá el motivo de cada descuento.');
+      if(row.querySelector('select')?.value==='amount'){
+        if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw))return message('Ingresá un monto fijo en pesos, por ejemplo 100.000 o 100.000,50.');
+        const amount=Number(raw.replaceAll('.','').replace(',','.'));
+        fixedCents+=Math.round(amount*100);
+        reductions.push({name,amount});
+      }else{
+        const percent=Number(raw);
+        if(!raw||!Number.isFinite(percent)||percent<0||percent>100||Number(percent.toFixed(2))!==percent)return message('Ingresá un porcentaje entre 0 y 100 con hasta dos decimales.');
+        percentPoints+=Math.round(percent*100);
+        if(percentPoints>10000)return message('La suma de descuentos no puede superar el 100 %.');
+        // Redondear el saldo acumulado mantiene el total y cada renglón en pesos.
+        const balance=Math.round(base*(10000-percentPoints)/10000);
+        reductions.push({name,percent,amount:afterPercent-balance});
+        afterPercent=balance;
+      }
+    }
+    if(fixedCents>afterPercent*100)return message('Los descuentos no pueden superar el valor de la cuota.');
+    const subtotal=(afterPercent*100-fixedCents)/100,ivaRate=$('quote-include-iva').checked?10.5:0,iva=Math.round(subtotal*ivaRate/100),final=subtotal+iva;quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,total:final};pdfButton.disabled=false;saleButton.disabled=false;
+    const totalDiscount=[percentPoints?percentPoints/100+'%':'',fixedCents?money(fixedCents/100):''].filter(Boolean).join(' + ')||'0%';
+    result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate?' e IVA':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalDiscount} · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
     const breakdown=document.createElement('div');breakdown.className='omint-capita-breakdown';const heading=document.createElement('b');heading.textContent='Importe por cápita';breakdown.append(heading);
-    detail.forEach((price,index)=>{const item=document.createElement('div');item.className='omint-capita-row';const childIndex=people.slice(0,index+1).filter(person=>person.kind==='child').length;const label=people[index].kind==='child'?`Hijo ${childIndex}`:'Adulto / familiar';const title=document.createElement('span');title.textContent=`${index+1}. ${label} · ${people[index].age} años`;const amount=document.createElement('span');amount.textContent=`${money(price)} → ${money(price*(1-totalPercent/100))} con descuentos`;item.append(title,amount);breakdown.append(item)});const tax=document.createElement('span');tax.textContent=ivaRate?`Subtotal con descuentos: ${money(subtotal)} · IVA (10,5 %): ${money(iva)}`:'IVA no incluido';result.append(strong,note,tax,breakdown);
+    // Distribuir el subtotal según el precio de cada integrante, incluido el redondeo.
+    const units=Number.isInteger(subtotal)?1:100;
+    let cumulativePrice=0,allocated=0;
+    detail.forEach((price,index)=>{
+      cumulativePrice+=price;
+      const cumulativeShare=base?Math.round(subtotal*units*cumulativePrice/base):0;
+      const memberSubtotal=(cumulativeShare-allocated)/units;
+      allocated=cumulativeShare;
+      const item=document.createElement('div');item.className='omint-capita-row';const childIndex=people.slice(0,index+1).filter(person=>person.kind==='child').length;const label=people[index].kind==='child'?`Hijo ${childIndex}`:'Adulto / familiar';const title=document.createElement('span');title.textContent=`${index+1}. ${label} · ${people[index].age} años`;const amount=document.createElement('span');amount.textContent=`${money(price)} → ${money(memberSubtotal)} con descuentos`;item.append(title,amount);breakdown.append(item)});const tax=document.createElement('span');tax.textContent=ivaRate?`Subtotal con descuentos: ${money(subtotal)} · IVA (10,5 %): ${money(iva)}`:'IVA no incluido';result.append(strong,note,tax,breakdown);
     quote.source=rates.source;
     renderComparison();
   }

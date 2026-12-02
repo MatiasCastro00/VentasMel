@@ -19,7 +19,14 @@ class Element {
   get options() { return this.children; }
   append(...items) { this.children.push(...items); }
   prepend(...items) { this.children.unshift(...items); }
-  before() {} setAttribute() {} querySelectorAll() { return []; } focus() {}
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  querySelectorAll(selector) {
+    const descendants=this.children.flatMap(child=>[child,...(child.querySelectorAll?.('*')||[])]);
+    return descendants.filter(child=>selector==='*' || selector.split(',').some(part=>
+      part===child.tag || (part.startsWith('.') && child.className?.split(' ').includes(part.slice(1)))
+    ));
+  }
+  before() {} setAttribute() {} focus() {}
 }
 
 function sampleWorkbook(price) {
@@ -45,7 +52,7 @@ async function main() {
   };
   const document = new Element(), window = new Element();
   document.getElementById = get;
-  document.createElement = () => new Element();
+  document.createElement = tag => Object.assign(new Element(),{tag});
   window.setInterval = () => {};
   const sample = (price,revision) => ({...readOmintWorkbook(sampleWorkbook(price)),revision,filename:'Lista.xls'});
   let catalog = JSON.parse(fs.readFileSync('omint-rates.json','utf8'));
@@ -90,7 +97,8 @@ async function main() {
   p.value='AMBA'; await window.fire('pageshow');
   c.value='201602'; await c.fire('change'); plan.value='2500_24';
   get('quote-members').querySelectorAll=()=>[{querySelector:selector=>selector==='select'?{value:'adult'}:{value:'30'}}];
-  get('quote-discounts').querySelectorAll=()=>[{querySelector:selector=>({value:selector.includes('text')?'Bonificación':'20'})}];
+  const discounts=get('quote-discounts');
+  const pyme=discounts.children[0];
   await plan.fire('change');
   await get('quote-load-sale').fire('click');
   const expected = catalog.groups[catalog.provinceGroup.AMBA].find(plan=>plan.category==='201602' && plan.name==='2500_24').rows[0].prices[1];
@@ -99,6 +107,23 @@ async function main() {
   assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
   assert.equal(loaded.total,loaded.subtotal+loaded.iva);
   assert.match(get('quote-source').textContent,new RegExp(loaded.source));
+  await get('quote-add-discount').fire('click');
+  const extra=discounts.children[1], [reason,type,field]=extra.children, value=field.children[0];
+  reason.value='Promoción';type.value='amount';await type.fire('change');
+  assert(get('quote-load-sale').disabled);
+  value.value='100.000,50';await value.fire('input');
+  await get('quote-load-sale').fire('click');
+  assert.equal(loaded.reductions[1].amount,100000.50);
+  assert.equal(loaded.subtotal,Math.round(expected*.8)-100000.50);
+  assert.equal(loaded.total,loaded.subtotal+Math.round(loaded.subtotal*.105));
+  value.value=String(expected);await value.fire('input');
+  assert(get('quote-load-sale').disabled && get('quote-generate-pdf').disabled);
+  discounts.children=[extra];
+  value.value=String(expected);await value.fire('input');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.total,0);
+  type.value='percent';await type.fire('change');
+  assert.equal(value.value,'');assert(get('quote-load-sale').disabled);
+  discounts.children=[pyme];await plan.fire('change');
   assert(reads > 0);
   await get('pin-quote').fire('click');
   const pinnedPdf=get('quote-comparison').children[1];

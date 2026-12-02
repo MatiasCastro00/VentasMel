@@ -33,20 +33,30 @@ function parseAvalian(lines) {
 
 function parseOmint(lines) {
   const result = { provider: 'Omint', name: '', plan: '', value: null, discounts: [], capitas: null };
-  let province = '', finalTotal = null;
+  let province = '', finalTotal = null, subtotal = null, iva = 0;
   for (const text of lines) {
     const normalized = plain(text);
     if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
     else if (normalized.startsWith('PROVINCIA:')) province = String(text).replace(/^\s*Provincia\s*:\s*/i, '').trim();
     else if (normalized.startsWith('PLAN:')) result.plan = String(text).replace(/^\s*Plan\s*:\s*/i, '').split('·')[0].trim();
     else if (normalized.startsWith('VALOR DEL PLAN')) { result.value = amount(text); const match = normalized.match(/\((\d+) CAPITAS\)/); if (match) result.capitas = Number(match[1]); }
+    else if (normalized.startsWith('SUBTOTAL CON DESCUENTOS')) subtotal = amount(text);
+    else if (normalized.startsWith('IVA (')) iva = amount(text) ?? 0;
     else if (normalized.startsWith('TOTAL A PAGAR')) finalTotal = amount(text);
-    else if (/\(\s*\d+(?:[.,]\d+)?%\s*\)/.test(text) && !normalized.startsWith('TOTAL')) { const value = amount(text); if (value !== null) result.discounts.push(Math.abs(value)); }
+    else if (normalized.startsWith('MONTO FIJO ·') || /\(\s*\d+(?:[.,]\d+)?%\s*\)/.test(text)) {
+      const value = amount(text.slice(text.lastIndexOf('$')));
+      if (value !== null) result.discounts.push(Math.abs(value));
+    }
   }
   if (province && result.plan) result.plan += ` (${province})`;
   if (!result.plan || result.value === null) throw new Error('No se pudieron leer el plan y el valor de la cotización de Omint.');
   if (plain(result.name) === 'POTENCIAL ASOCIADO') result.name = '';
-  if (finalTotal !== null && result.discounts.length) result.discounts[result.discounts.length - 1] = Math.max(0, result.value - finalTotal - result.discounts.slice(0, -1).reduce((sum, value) => sum + value, 0));
+  const net = subtotal ?? finalTotal;
+  if (net !== null && result.discounts.length) {
+    const previous = result.discounts.slice(0, -1).reduce((sum, value) => sum + value, 0);
+    result.discounts[result.discounts.length - 1] = Math.max(0, Math.round((result.value - net - previous) * 100) / 100);
+  }
+  result.value += iva;
   return result;
 }
 
