@@ -20,6 +20,12 @@ Elegí el plan y la zona o localidad. Los documentos conservan su nombre de Driv
 
 Marcá los archivos y tocá **Compartir archivos** cuando estén listos. En un dispositivo compatible, elegí WhatsApp, el contacto y confirmá el envío. **Descargar selección** guarda un archivo individual o reúne varios en un ZIP. El contenido de los adjuntos se prepara en el navegador.
 
+## Buscador de cobertura
+
+Abrí **Buscador de cobertura** desde el inicio o desde **Más** en el celular. Escribí el nombre de un hospital, una clínica o un profesional. Para comparar varios, separá los nombres con comas. Dentro de cada prepaga, los planes en verde reúnen todos los nombres y los amarillos reúnen algunos. Desplegá un plan para ver el fragmento de la cartilla y abrir la página del PDF. Las cartillas cuyo plan queda sin identificar se muestran por separado.
+
+La sincronización de materiales actualiza también los índices de búsqueda en `materiales/buscador/`. Extrae texto de PDF y hojas de cálculo, y usa OCR en español para imágenes y páginas escaneadas. Las consultas se procesan en el navegador.
+
 ## Cotización Omint
 
 La sección **Cotización** funciona sin iniciar sesión en Google. GitHub Actions revisa la [carpeta pública de Omint](https://drive.google.com/drive/folders/1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC) con una frecuencia programada de cinco minutos. Toma el Excel más reciente según su última modificación y publica su vigencia, provincias, planes y precios en el sitio. La carpeta y el Excel deben seguir disponibles por enlace. La publicación puede demorarse según la disponibilidad de Actions y Pages. El navegador consulta el catálogo al entrar, al regresar, cada minuto mientras está visible y antes de generar un PDF o cargar una venta. Si cambió, muestra el nuevo total para revisarlo. Si la sincronización encuentra la carpeta vacía o no puede verificar el Excel, publica el aviso y suspende las cotizaciones hasta que se recupere.

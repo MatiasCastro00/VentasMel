@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/sync-materiales.cjs'
+      - 'scripts/indexar-cobertura.py'
       - 'materiales-drive.js'
       - 'materiales/cartillas-omint/**'
       - '.github/workflows/materiales.yml'
@@ -35,6 +36,16 @@ jobs:
           ref: materiales-publicos
           path: adjuntos-publicos
       - run: node scripts/sync-materiales.cjs adjuntos-publicos
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Indexar el contenido de las cartillas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr-spa libtesseract-dev libleptonica-dev
+          python -m pip install pypdfium2==5.13.0 openpyxl==3.1.5 pillow tesserocr==2.13.0
+          export TESSDATA_PREFIX="$(dirname "$(dpkg -L tesseract-ocr-spa | grep '/spa.traineddata$')")"
+          OMP_THREAD_LIMIT=1 python scripts/indexar-cobertura.py adjuntos-publicos
       - name: Subir adjuntos públicos
         working-directory: adjuntos-publicos
         run: |
@@ -61,7 +72,7 @@ jobs:
             done
           fi
           base="https://matiascastro00.github.io/VentasMel"
-          for file in materiales/*.json; do
+          for file in materiales/*.json materiales/buscador/*.zip; do
             if ! curl -fsSL --max-time 20 "$base/$file?rev=$(git rev-parse HEAD)" | cmp -s "$file" -; then
               gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
               break

@@ -45,8 +45,10 @@
   <script src="sales-search.js?v=20261125i" defer></script>
   <link rel="stylesheet" href="compartir.css?v=pdf-canvas-1">
   <script src="materiales-drive.js" defer></script>
-  <script src="compartir.js?v=pdf-canvas-1" defer></script>
-  <script src="app.js?v=20261204-share" defer></script>
+  <script src="compartir.js?v=20261205-cobertura" defer></script>
+  <link rel="stylesheet" href="cobertura.css">
+  <script src="cobertura.js" defer></script>
+  <script src="app.js?v=20261205-cobertura" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -134,12 +136,14 @@
         <button class="nav-item" data-view="calculator"><svg class="ui-icon" aria-hidden="true"><use href="#i-calculator"></use></svg> Calculadora</button>
         <button class="nav-item desktop-nav-item" data-view="quote"><svg class="ui-icon" aria-hidden="true"><use href="#i-quote"></use></svg> Cotización</button>
         <button class="nav-item desktop-nav-item" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
+        <button class="nav-item desktop-nav-item" data-view="coverage"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"></use></svg> Buscador de cobertura</button>
         <button class="nav-item desktop-nav-item" data-view="create"><svg class="ui-icon" aria-hidden="true"><use href="#i-create"></use></svg> Modificar prepagas</button><button class="nav-item desktop-nav-item leader-create-nav hidden" data-view="sellers" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-sellers"></use></svg> Vendedores</button>
         <button class="nav-more-toggle phone-nav-item" id="nav-more-toggle" type="button" aria-label="Más opciones" aria-expanded="false" aria-controls="nav-more-menu"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
         <div class="nav-more-menu phone-nav-item hidden" id="nav-more-menu" aria-label="Más opciones">
           <button class="nav-item" data-view="add"><svg class="ui-icon" aria-hidden="true"><use href="#i-add"></use></svg> Cargar venta</button>
           <button class="nav-item" data-view="quote"><svg class="ui-icon" aria-hidden="true"><use href="#i-quote"></use></svg> Cotización</button>
           <button class="nav-item" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
+          <button class="nav-item" data-view="coverage"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"></use></svg> Buscador de cobertura</button>
           <button class="nav-item" data-view="create"><svg class="ui-icon" aria-hidden="true"><use href="#i-create"></use></svg> Modificar prepagas</button><button class="nav-item leader-create-nav hidden" data-view="sellers" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-sellers"></use></svg> Vendedores</button>
         </div>
       </nav>
@@ -184,6 +188,7 @@
             </button>
           </div>
           <button type="button" class="button outline share-entry" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
+          <button type="button" class="button outline share-entry" data-view="coverage"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"></use></svg> Buscador de cobertura</button>
         </section>
         <section id="setup-view" class="view entry-view hidden" aria-labelledby="setup-title">
           <button type="button" class="entry-back" data-entry-back>← Volver</button>
@@ -304,11 +309,26 @@
               <p id="share-feedback" role="status" class="muted"></p>
             </div>
           </div>
+        </section>
+        <section id="coverage-view" class="view hidden" aria-labelledby="coverage-title">
+          <button type="button" class="entry-back" data-entry-back>← Volver</button>
+          <header class="chapter-heading"><div class="chapter-copy">
+            <h1 id="coverage-title">Buscador de cobertura<span class="accent">.</span></h1>
+            <p class="lead">Encontrá hospitales, clínicas y profesionales en las cartillas de cada plan.</p>
+          </div></header>
+          <form id="coverage-form" class="panel coverage-search">
+            <label for="coverage-query">Hospital, clínica o profesional</label>
+            <div><input id="coverage-query" type="search" maxlength="300" required placeholder="Ej. Hospital Británico, Clínica Bazterrica" aria-describedby="coverage-hint">
+              <button class="button primary" type="submit">Buscar</button></div>
+            <p class="muted" id="coverage-hint">Separá los nombres con comas. Verde indica que figuran todos en el plan y amarillo que figuran algunos.</p>
+          </form>
+          <p id="coverage-status" role="status"></p>
+          <div id="coverage-results"></div>
+        </section>
           <dialog id="share-preview" aria-labelledby="share-preview-title">
             <header><h2 id="share-preview-title"></h2><form method="dialog"><button type="submit" class="button outline">Cerrar</button></form></header>
             <div id="share-preview-body"></div>
           </dialog>
-        </section>
         <section id="quote-view" class="view hidden" aria-labelledby="quote-title"><header class="chapter-heading">
             <div class="chapter-copy"><h1 id="quote-title">Cotización<span class="accent">.</span></h1><p class="lead">Elegí un plan y agregá los integrantes para calcular el precio del grupo.</p></div>
             <svg class="chapter-art art-entry" viewBox="0 0 144 94" aria-hidden="true" focusable="false">

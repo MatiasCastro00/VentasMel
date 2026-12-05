@@ -32,7 +32,7 @@
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = '';
   });
-  async function showPdf(file, signal) {
+  async function showPdf(file, signal, firstPage) {
     const viewer = document.createElement('section'), controls = document.createElement('div');
     const previous = document.createElement('button'), next = document.createElement('button');
     const status = document.createElement('span'), canvas = document.createElement('canvas');
@@ -96,12 +96,12 @@
       previous.hidden = next.hidden = pdf.numPages === 1;
       previous.addEventListener('click',() => render(current - 1));
       next.addEventListener('click',() => render(current + 1));
-      await render(1);
+      await render(Math.min(pdf.numPages, Math.max(1, Number(firstPage) || 1)));
     } catch {
       failed();
     }
   }
-  async function openPreview(doc) {
+  async function openPreview(doc, firstPage = 1) {
     previewRequest?.abort();
     const request = previewRequest = new AbortController();
     document.getElementById('share-preview-title').textContent = doc.name;
@@ -118,7 +118,7 @@
       save.textContent = 'Descargar archivo';
       previewBody.replaceChildren(save);
       if (file.type === 'application/pdf') {
-        await showPdf(file,request.signal);
+        await showPdf(file,request.signal,firstPage);
       } else if (['image/jpeg','image/png'].includes(file.type)) {
         const frame = document.createElement('img');
         frame.src = previewUrl;
@@ -129,6 +129,8 @@
       if (!request.signal.aborted) previewBody.textContent = 'No se pudo abrir el archivo. Cerrá la vista y reintentá.';
     }
   }
+
+  document.addEventListener('coverage:preview',({detail}) => openPreview(detail.doc,detail.page));
 
   async function loadProvider() {
     catalogRequest?.abort();
