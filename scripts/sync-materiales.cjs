@@ -86,6 +86,20 @@ async function copyPublicFile(doc, previous, directory) {
   }
 }
 
+function cartillasOmint() {
+  const folder = path.resolve(__dirname,'../materiales/cartillas-omint');
+  return fs.readdirSync(folder).filter(name => name.endsWith('.pdf')).sort().reverse().map(asset => {
+    const match = /^Omint (4021|4500) - (Capital Federal|GBA Zona Norte|GBA Zona Oeste) - (\d{4})-(\d{2})-(\d{2})\.pdf$/.exec(asset);
+    if (!match) throw Error('Revisá el plan, la zona y la fecha de ' + asset);
+    const [,plan,zone,year,month,day] = match;
+    return {
+      id:'omint/' + asset, asset, bundled:true, mimeType:'application/pdf', type:'Cartilla',
+      name:`Cartilla ${plan} - ${zone} - ${day}-${month}-${year}.pdf`,
+      plans:[plan], zones:[zone.toUpperCase().replace('GBA ', 'GBA › ')]
+    };
+  });
+}
+
 async function sync(checkout) {
   if (!checkout) throw Error('Indicá el checkout de la rama materiales-publicos.');
   const directory = path.resolve(checkout,'archivos');
@@ -107,6 +121,7 @@ async function sync(checkout) {
       }));
       if (start % 120 === 114) console.log(provider + ': ' + (start+6) + '/' + rows.length);
     }
+    if (provider === 'Omint') rows.unshift(...cartillasOmint());
     fs.writeFileSync(output,JSON.stringify(rows) + '\n');
     console.log(provider + ': ' + rows.filter(row => row.asset).length + '/' + rows.length + ' adjuntos públicos.');
   }
@@ -114,5 +129,5 @@ async function sync(checkout) {
     if (/^[a-f0-9]{64}\.\w+$/.test(name) && !references.has(name)) fs.unlinkSync(path.join(directory,name));
   }
 }
-module.exports = {publicEntries};
+module.exports = {publicEntries,cartillasOmint};
 if (require.main === module) sync(process.argv[2]).catch(error => {console.error(error.message); process.exitCode = 1;});

@@ -4,7 +4,7 @@ const MaterialesDrive = (() => {
       '1PXEtSDQSmtFJREjEevPP05rtUJ40XjdJ': 'Cartilla', '1wXqPQ7rv0_y_Fqw0bChvw7gYHHetBG0V': 'Cobertura'
     }},
     Omint: {id: '1DHo1HG8HnsEV6Fjwh13Nv77Wl5xrYU_J', folders: {
-      'SANATORIOS Y CLINICAS POR ZONA': 'Cartilla', 'LINKS CARTILLAS': 'Cartilla', 'CUADROS DE COBERTURA': 'Cobertura'
+      'CUADROS DE COBERTURA': 'Cobertura'
     }},
     Avalian: {id: '1LPv9tytJvtGhoXvdzQGEd5Wivt7mVTNI', folders: {
       'AVALIAN CARTILLA INTERIOR': 'Cartilla', 'AMBA RESUMEN DE CARTILLA PLANES': 'Cartilla', 'BENEFICIOS PLANES': 'Cobertura'

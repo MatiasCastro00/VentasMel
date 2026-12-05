@@ -12,7 +12,8 @@
   options(ui.provider,'Elegí una prepaga',Object.keys(catalog.providers));
   const assetBase = 'https://raw.githubusercontent.com/MatiasCastro00/VentasMel/materiales-publicos/archivos/';
   async function downloadFile(doc, signal) {
-    const response = await fetch(assetBase + encodeURIComponent(doc.asset),{credentials:'omit',signal});
+    const base = doc.bundled ? 'materiales/cartillas-omint/' : assetBase;
+    const response = await fetch(base + encodeURIComponent(doc.asset),{credentials:'omit',signal});
     if (!response.ok) throw Error('No se pudo descargar «' + doc.name + '».');
     const blob = await response.blob();
     if (!blob.size || blob.type.includes('text/html')) throw Error('El archivo «' + doc.name + '» no está disponible.');

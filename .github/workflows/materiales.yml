@@ -8,6 +8,7 @@ on:
     paths:
       - 'scripts/sync-materiales.cjs'
       - 'materiales-drive.js'
+      - 'materiales/cartillas-omint/**'
       - '.github/workflows/materiales.yml'
 
 permissions:

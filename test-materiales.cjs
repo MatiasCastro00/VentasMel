@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const {publicEntries} = require('./scripts/sync-materiales.cjs');
+const {publicEntries,cartillasOmint} = require('./scripts/sync-materiales.cjs');
 const html = '<div class="flip-entries"><div class="flip-entry" id="entry-abc"><a href="https://drive.google.com/drive/folders/abc?resourcekey=r"><div class="flip-entry-title">Cartillas &amp; planes</div></a></div>' +
   '<div class="flip-entry" id="entry-def"><a href="https://drive.google.com/file/d/def/view"><img src="https://drive-thirdparty.googleusercontent.com/16/type/application/pdf"><div class="flip-entry-title">PLAN 1000</div></a></div></div>';
 assert.deepEqual(publicEntries(html),[
@@ -8,6 +8,14 @@ assert.deepEqual(publicEntries(html),[
 ]);
 assert.throws(() => publicEntries('<html>Ingresar a Google</html>'),/pública/);
 const {describe, matchesPlan, matchesZone, noPlan} = require('./materiales-drive.js');
+const omint = require('./materiales/Omint.json');
+const cartillas = cartillasOmint();
+assert.deepEqual(omint.filter(doc => doc.type === 'Cartilla'),cartillas);
+assert.deepEqual([...new Set(cartillas.flatMap(doc => doc.plans))].sort(),['4021','4500']);
+const oeste4500 = cartillas.filter(doc => matchesPlan(doc,'Omint','4500') && matchesZone(doc,'GBA › ZONA OESTE'));
+assert.equal(oeste4500.length,2);
+assert.equal(new Set(oeste4500.map(doc => doc.id)).size,2);
+assert.ok(cartillas.every(doc => !matchesPlan(doc,'Omint','6500-21')));
 const material = (provider, path, name) => describe(provider, 'Cartilla', path, {name});
 
 const patagonia = material('Sancor',['CARTILLAS','PATAGONIA'],'NEUQUEN-DESDE 1000.png');
