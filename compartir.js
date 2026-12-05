@@ -180,10 +180,12 @@
       const parts = zone.split(' › ');
       return parts.map((_,i) => parts.slice(0,i+1).join(' › '));
     })))].sort(catalog.sort);
-    options(ui.zone, zones.length ? 'Elegí una zona' : 'Sin zona indicada',zones);
+    const allByDefault = zones.length && ui.provider.value === 'Sancor';
+    options(ui.zone, zones.length ? (allByDefault ? 'Todas las zonas' : 'Elegí una zona') : catalog.noZone,zones);
     if (zones.length) {
       if (docs.some(d => !d.zones.length)) ui.zone.add(new Option(catalog.noZone,catalog.noZone));
-      ui.zone.add(new Option('Todas las zonas','*'));
+      if (allByDefault) ui.zone.options[0].value = '*';
+      else ui.zone.add(new Option('Todas las zonas','*'));
     }
     changeZone();
   }
@@ -196,13 +198,27 @@
   function renderList() {
     const zone = ui.zone.value;
     const ready = !!ui.plan.value && (!!zone || ui.zone.disabled);
+    const sancor = ui.provider.value === 'Sancor';
     visible = ready ? forPlan().filter(d => zone === '*' || catalog.matchesZone(d,zone) ||
+      (sancor && zone === catalog.noZone && d.type === 'Cobertura') ||
       (!d.zones.length && (zone === catalog.noZone || ui.zone.disabled || ui.unzoned.checked || d.type !== 'Cartilla'))) : [];
     selected.clear();
     ui.list.replaceChildren();
     setVisible(ui.results,ready);
     if (ui.plan.value) ui.status.textContent = ready ? visible.length + ' documentos disponibles.' : 'Elegí la zona de tu cliente.';
     else if (documents.length) ui.status.textContent = 'Elegí un plan para ver su material.';
+    let coverageList, cartillaList;
+    if (sancor) {
+      function group(title) {
+        const section = document.createElement('section'), heading = document.createElement('h3');
+        heading.textContent = title;
+        section.append(heading);
+        ui.list.append(section);
+        return section;
+      }
+      if (visible.some(doc => doc.type === 'Cobertura')) coverageList = group('Coberturas del plan');
+      if (visible.some(doc => doc.type !== 'Cobertura')) cartillaList = group('Cartillas');
+    }
     for (const doc of visible) {
       const row = document.createElement('div'), label = document.createElement('label'), check = document.createElement('input');
       row.className = 'share-row';
@@ -233,7 +249,8 @@
       }
       link.setAttribute('aria-label',link.textContent + ' · ' + doc.name);
       row.append(link);
-      ui.list.append(row);
+      const list = sancor ? (doc.type === 'Cobertura' ? coverageList : cartillaList) : ui.list;
+      list.append(row);
     }
     prepareSelection();
   }
