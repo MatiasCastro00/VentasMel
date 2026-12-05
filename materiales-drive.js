@@ -98,6 +98,11 @@ const MaterialesDrive = (() => {
   function matchesZone(doc, zone) {
     return doc.zones.some(area => zone === area || zone.startsWith(area + ' › ') || area.startsWith(zone + ' › '));
   }
+  function matchesShareZone(doc, provider, zone, includeUnzoned) {
+    if (provider === 'Sancor' && doc.type === 'Cobertura') return true;
+    return zone === '*' || matchesZone(doc,zone) ||
+      (!doc.zones.length && (zone === noZone || includeUnzoned || doc.type !== 'Cartilla'));
+  }
   async function readCatalog(provider, list, signal) {
     const config = providers[provider];
     const roots = await list(config.id, signal);
@@ -120,6 +125,6 @@ const MaterialesDrive = (() => {
     }
     return documents.sort((a,b) => sort(a.type,b.type) || sort(a.name,b.name) || sort(a.id,b.id));
   }
-  return {providers, noPlan, noZone, sort, describe, readCatalog, matchesPlan, matchesZone};
+  return {providers, noPlan, noZone, sort, describe, readCatalog, matchesPlan, matchesZone, matchesShareZone};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MaterialesDrive;

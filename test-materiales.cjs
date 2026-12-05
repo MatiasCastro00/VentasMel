@@ -30,6 +30,15 @@ assert.equal(matchesPlan(patagonia,'Sancor','800'),false);
 assert.ok(matchesZone(patagonia,'PATAGONIA'));
 assert.equal(matchesZone(patagonia,'PATAGONIA › VIEDMA'),false);
 const regional = describe('Sancor','Cobertura',['BENEFICIOS POR PLAN','PLANES PATAGONIA'],{name:'PLAN 1000 INTERIOR'});
+const {matchesShareZone,noZone} = require('./materiales-drive.js');
+const sancor1500 = require('./materiales/Sancor.json').filter(doc => matchesPlan(doc,'Sancor','1500'));
+for (const zone of ['*',noZone,'AMBA','LA PLATA','PATAGONIA › NEUQUEN']) {
+  const visible = sancor1500.filter(doc => matchesShareZone(doc,'Sancor',zone,false));
+  assert.deepEqual(visible.filter(doc => doc.type === 'Cobertura').map(doc => doc.name).sort(),
+    ['PLAN 1500','PLAN 1500 INTERIOR']);
+}
+assert.equal(matchesShareZone(patagonia,'Sancor','LA PLATA',false),false);
+assert.equal(matchesShareZone(regional,'Omint','AMBA',false),false);
 assert.ok(matchesZone(regional,'PATAGONIA › NEUQUEN'));
 assert.equal(matchesZone(regional,'AMBA'),false);
 assert.deepEqual(material('Sancor',['CARTILLAS'],'Plan 3000B -3500B-4000B S5000 S6000.pdf').plans,

@@ -899,6 +899,15 @@ function init(){
   $('add-discount').addEventListener('click',()=>addDiscount());$('sale-value').addEventListener('input',updateGain);$('sale-multiplier').addEventListener('input',updateGain);$('quote-file').addEventListener('change',importQuote);
   for(const id of ['refresh-button','search-refresh','refresh-sellers'])$(id).addEventListener('click',refreshWorkspace);
   state.profile='seller';state.canLead=false;updateProfileControls();$('sale-form').elements.fecha.value=suggestedAltaDate('');initSpanishDates();sourceStatus();showView('source');
-  finishStartup().then(()=>{if(location.hash==='#cobertura')showView('coverage')});
+  function openLinkedView(){
+    if(location.hash==='#cobertura')showView('coverage');
+    if(location.hash.split('?')[0]==='#compartir'){
+      showView('share');
+      const params=new URLSearchParams(location.hash.split('?')[1]);
+      document.dispatchEvent(new CustomEvent('share:open-plan',{detail:{provider:params.get('prepaga'),plan:params.get('plan')}}));
+    }
+  }
+  window.addEventListener('hashchange',openLinkedView);
+  finishStartup().then(openLinkedView);
 }
 document.addEventListener('DOMContentLoaded',()=>{try{init()}catch(error){console.error('Error al iniciar la aplicación:',error);window.startupFailed()}});

@@ -11,7 +11,13 @@
   };
   options(ui.provider,'Elegí una prepaga',Object.keys(catalog.providers));
   const assetBase = 'https://raw.githubusercontent.com/MatiasCastro00/VentasMel/materiales-publicos/archivos/';
-  async function downloadFile(doc, signal) {
+  function documentTitle(doc, provider) {
+    if (provider === 'Sancor' && doc.type === 'Cobertura') {
+      return ['Cobertura Sancor',doc.name.replace(/\.pdf$/i,''),...doc.zones].join(' - ');
+    }
+    return doc.name;
+  }
+  async function downloadFile(doc, signal, provider) {
     const base = doc.bundled ? 'materiales/cartillas-omint/' : assetBase;
     const response = await fetch(base + encodeURIComponent(doc.asset),{credentials:'omit',signal});
     if (!response.ok) throw Error('No se pudo descargar «' + doc.name + '».');
@@ -19,7 +25,8 @@
     if (!blob.size || blob.type.includes('text/html')) throw Error('El archivo «' + doc.name + '» no está disponible.');
     const extension = doc.asset.split('.').pop();
     const suffix = extension === 'jpg' ? /\.jpe?g$/i : new RegExp('\\.' + extension + '$','i');
-    const name = extension !== 'bin' && !suffix.test(doc.name) ? doc.name + '.' + extension : doc.name;
+    const title = documentTitle(doc,provider);
+    const name = extension !== 'bin' && !suffix.test(title) ? title + '.' + extension : title;
     return new File([blob],name,{type:doc.mimeType});
   }
 
@@ -101,14 +108,14 @@
       failed();
     }
   }
-  async function openPreview(doc, firstPage = 1) {
+  async function openPreview(doc, firstPage = 1, provider) {
     previewRequest?.abort();
     const request = previewRequest = new AbortController();
-    document.getElementById('share-preview-title').textContent = doc.name;
+    document.getElementById('share-preview-title').textContent = documentTitle(doc,provider);
     previewBody.textContent = 'Abriendo archivo…';
     previewDialog.showModal();
     try {
-      const file = files.get(doc.id) || await downloadFile(doc,request.signal);
+      const file = files.get(doc.id) || await downloadFile(doc,request.signal,provider);
       if (request.signal.aborted) return;
       previewUrl = URL.createObjectURL(file);
       const save = document.createElement('a');
@@ -132,10 +139,11 @@
 
   document.addEventListener('coverage:preview',({detail}) => openPreview(detail.doc,detail.page));
 
-  async function loadProvider() {
+  async function loadProvider({plan} = {}) {
     catalogRequest?.abort();
     const request = catalogRequest = new AbortController();
     const provider = ui.provider.value;
+    document.getElementById('share-zone-label').textContent = provider === 'Sancor' ? 'Zona de la cartilla' : 'Zona o localidad';
     documents = [];
     options(ui.plan,'Elegí un plan',[]);
     updatePlan();
@@ -159,6 +167,10 @@
       documents = data;
       options(ui.plan,'Elegí un plan',plans);
       ui.status.textContent = data.length ? 'Elegí un plan para ver su material.' : 'Estas carpetas todavía no tienen documentos.';
+      if (plans.includes(plan)) {
+        ui.plan.value = plan;
+        updatePlan();
+      }
     } catch {
       if (request.signal.aborted) return;
       ui.status.textContent = 'No se pudo cargar el catálogo. Revisá tu conexión y tocá Actualizar documentos.';
@@ -175,12 +187,13 @@
     updateZones();
   }
   function updateZones() {
-    const docs = forPlan();
+    const sancor = ui.provider.value === 'Sancor';
+    const docs = forPlan().filter(doc => !sancor || doc.type !== 'Cobertura');
     const zones = [...new Set(docs.flatMap(d => d.zones.flatMap(zone => {
       const parts = zone.split(' › ');
       return parts.map((_,i) => parts.slice(0,i+1).join(' › '));
     })))].sort(catalog.sort);
-    const allByDefault = zones.length && ui.provider.value === 'Sancor';
+    const allByDefault = zones.length && sancor;
     options(ui.zone, zones.length ? (allByDefault ? 'Todas las zonas' : 'Elegí una zona') : catalog.noZone,zones);
     if (zones.length) {
       if (docs.some(d => !d.zones.length)) ui.zone.add(new Option(catalog.noZone,catalog.noZone));
@@ -199,9 +212,8 @@
     const zone = ui.zone.value;
     const ready = !!ui.plan.value && (!!zone || ui.zone.disabled);
     const sancor = ui.provider.value === 'Sancor';
-    visible = ready ? forPlan().filter(d => zone === '*' || catalog.matchesZone(d,zone) ||
-      (sancor && zone === catalog.noZone && d.type === 'Cobertura') ||
-      (!d.zones.length && (zone === catalog.noZone || ui.zone.disabled || ui.unzoned.checked || d.type !== 'Cartilla'))) : [];
+    visible = ready ? forPlan().filter(doc => catalog.matchesShareZone(doc,ui.provider.value,
+      ui.zone.disabled ? catalog.noZone : zone,ui.unzoned.checked)) : [];
     selected.clear();
     ui.list.replaceChildren();
     setVisible(ui.results,ready);
@@ -227,7 +239,7 @@
       check.value = doc.id;
       check.disabled = doc.capabilities?.canDownload === false;
       const copy = document.createElement('span'), title = document.createElement('strong'), meta = document.createElement('small');
-      title.textContent = doc.name;
+      title.textContent = documentTitle(doc,ui.provider.value);
       meta.textContent = [doc.type, doc.zones.join(' / ') || catalog.noZone, doc.plans.join(' · '),
         check.disabled ? 'Solo lectura en Drive' : ''].filter(Boolean).join(' · ');
       copy.append(title,meta);
@@ -245,9 +257,9 @@
         link.type = 'button';
         link.className = 'link-button';
         link.textContent = 'Ver';
-        link.addEventListener('click',() => openPreview(doc));
+        link.addEventListener('click',() => openPreview(doc,1,ui.provider.value));
       }
-      link.setAttribute('aria-label',link.textContent + ' · ' + doc.name);
+      link.setAttribute('aria-label',link.textContent + ' · ' + title.textContent);
       row.append(link);
       const list = sancor ? (doc.type === 'Cobertura' ? coverageList : cartillaList) : ui.list;
       list.append(row);
@@ -273,7 +285,7 @@
         const pending = chosen.filter(doc => !files.has(doc.id));
         while (pending.length) {
           await Promise.all(pending.splice(0,3).map(async doc => {
-            const file = await downloadFile(doc,request.signal);
+            const file = await downloadFile(doc,request.signal,ui.provider.value);
             request.signal.throwIfAborted();
             files.set(doc.id,file);
           }));
@@ -334,6 +346,11 @@
     }
   });
   ui.provider.addEventListener('change',loadProvider);
+  document.addEventListener('share:open-plan',({detail}) => {
+    if (!Object.hasOwn(catalog.providers,detail.provider)) return;
+    ui.provider.value = detail.provider;
+    loadProvider({plan:detail.plan});
+  });
   document.addEventListener('share:close',() => {
     ui.provider.value = '';
     loadProvider();
