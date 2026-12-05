@@ -1,0 +1,268 @@
+(() => {
+  const ui = Object.fromEntries(['provider','plan','zone','status','reload','folder','extra-label','extra','unzoned-label','unzoned','results','all','list','send','download','feedback']
+    .map(key => [key,document.getElementById('share-' + key)]));
+  const catalog = MaterialesDrive;
+  let catalogRequest, preparation, timer;
+  let documents = [], visible = [], selected = new Set(), files = new Map();
+  const setVisible = (el, show) => el.classList.toggle('hidden', !show);
+  const options = (select, first, values) => {
+    select.replaceChildren(new Option(first, ''), ...values.map(value => new Option(value,value)));
+    select.disabled = !values.length;
+  };
+  options(ui.provider,'Elegí una prepaga',Object.keys(catalog.providers));
+  const assetBase = 'https://raw.githubusercontent.com/MatiasCastro00/VentasMel/materiales-publicos/archivos/';
+  async function downloadFile(doc, signal) {
+    const response = await fetch(assetBase + encodeURIComponent(doc.asset),{credentials:'omit',signal});
+    if (!response.ok) throw Error('No se pudo descargar «' + doc.name + '».');
+    const blob = await response.blob();
+    if (!blob.size || blob.type.includes('text/html')) throw Error('El archivo «' + doc.name + '» no está disponible.');
+    const extension = doc.asset.split('.').pop();
+    const suffix = extension === 'jpg' ? /\.jpe?g$/i : new RegExp('\\.' + extension + '$','i');
+    const name = extension !== 'bin' && !suffix.test(doc.name) ? doc.name + '.' + extension : doc.name;
+    return new File([blob],name,{type:doc.mimeType});
+  }
+
+  const previewDialog = document.getElementById('share-preview');
+  const previewBody = document.getElementById('share-preview-body');
+  let previewRequest, previewUrl;
+  previewDialog.addEventListener('close',() => {
+    previewRequest?.abort();
+    previewBody.replaceChildren();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+  });
+  async function openPreview(doc) {
+    previewRequest?.abort();
+    const request = previewRequest = new AbortController();
+    document.getElementById('share-preview-title').textContent = doc.name;
+    previewBody.textContent = 'Abriendo archivo…';
+    previewDialog.showModal();
+    try {
+      const file = files.get(doc.id) || await downloadFile(doc,request.signal);
+      if (request.signal.aborted) return;
+      previewUrl = URL.createObjectURL(file);
+      const save = document.createElement('a');
+      save.href = previewUrl;
+      save.download = file.name;
+      save.className = 'button outline';
+      save.textContent = 'Descargar archivo';
+      previewBody.replaceChildren(save);
+      if (file.type === 'application/pdf' || ['image/jpeg','image/png'].includes(file.type)) {
+        const frame = document.createElement(file.type === 'application/pdf' ? 'iframe' : 'img');
+        frame.src = previewUrl;
+        frame.title = frame.alt = doc.name;
+        previewBody.prepend(frame);
+      }
+    } catch {
+      if (!request.signal.aborted) previewBody.textContent = 'No se pudo abrir el archivo. Cerrá la vista y reintentá.';
+    }
+  }
+
+  async function loadProvider() {
+    catalogRequest?.abort();
+    const request = catalogRequest = new AbortController();
+    const provider = ui.provider.value;
+    documents = [];
+    options(ui.plan,'Elegí un plan',[]);
+    updatePlan();
+    setVisible(ui.folder,!!provider);
+    setVisible(ui.reload,false);
+    if (!provider) {
+      ui.status.textContent = 'Elegí una prepaga para consultar sus documentos.';
+      return;
+    }
+    ui.folder.href = 'https://drive.google.com/drive/folders/' + catalog.providers[provider].id;
+    ui.status.textContent = 'Cargando cartillas y coberturas de ' + provider + '…';
+    try {
+      const response = await fetch('materiales/' + encodeURIComponent(provider) + '.json',{
+        cache:'no-cache', credentials:'omit', signal:request.signal
+      });
+      if (!response.ok) throw Error('Catálogo no disponible');
+      const data = await response.json();
+      if (request.signal.aborted) return;
+      const plans = [...new Set(data.flatMap(d => d.plans))].filter(p => p !== catalog.noPlan).sort(catalog.sort);
+      if (data.some(d => d.plans.includes(catalog.noPlan))) plans.push(catalog.noPlan);
+      documents = data;
+      options(ui.plan,'Elegí un plan',plans);
+      ui.status.textContent = data.length ? 'Elegí un plan para ver su material.' : 'Estas carpetas todavía no tienen documentos.';
+    } catch {
+      if (request.signal.aborted) return;
+      ui.status.textContent = 'No se pudo cargar el catálogo. Revisá tu conexión y tocá Actualizar documentos.';
+    }
+    setVisible(ui.reload,true);
+  }
+  function forPlan() {
+    return documents.filter(doc => catalog.matchesPlan(doc,ui.provider.value,ui.plan.value) ||
+      (ui.extra.checked && doc.plans.includes(catalog.noPlan)));
+  }
+  function updatePlan() {
+    ui.extra.checked = false;
+    setVisible(ui['extra-label'],!!ui.plan.value && ui.plan.value !== catalog.noPlan && documents.some(d => d.plans.includes(catalog.noPlan)));
+    updateZones();
+  }
+  function updateZones() {
+    const docs = forPlan();
+    const zones = [...new Set(docs.flatMap(d => d.zones.flatMap(zone => {
+      const parts = zone.split(' › ');
+      return parts.map((_,i) => parts.slice(0,i+1).join(' › '));
+    })))].sort(catalog.sort);
+    options(ui.zone, zones.length ? 'Elegí una zona' : 'Sin zona indicada',zones);
+    if (zones.length) {
+      if (docs.some(d => !d.zones.length)) ui.zone.add(new Option(catalog.noZone,catalog.noZone));
+      ui.zone.add(new Option('Todas las zonas','*'));
+    }
+    changeZone();
+  }
+  function changeZone() {
+    ui.unzoned.checked = false;
+    setVisible(ui['unzoned-label'],!!ui.zone.value && !['*',catalog.noZone].includes(ui.zone.value) &&
+      forPlan().some(doc => !doc.zones.length && doc.type === 'Cartilla'));
+    renderList();
+  }
+  function renderList() {
+    const zone = ui.zone.value;
+    const ready = !!ui.plan.value && (!!zone || ui.zone.disabled);
+    visible = ready ? forPlan().filter(d => zone === '*' || catalog.matchesZone(d,zone) ||
+      (!d.zones.length && (zone === catalog.noZone || ui.zone.disabled || ui.unzoned.checked || d.type !== 'Cartilla'))) : [];
+    selected.clear();
+    ui.list.replaceChildren();
+    setVisible(ui.results,ready);
+    if (ui.plan.value) ui.status.textContent = ready ? visible.length + ' documentos disponibles.' : 'Elegí la zona de tu cliente.';
+    else if (documents.length) ui.status.textContent = 'Elegí un plan para ver su material.';
+    for (const doc of visible) {
+      const row = document.createElement('div'), label = document.createElement('label'), check = document.createElement('input');
+      row.className = 'share-row';
+      label.className = 'share-check';
+      check.type = 'checkbox';
+      check.value = doc.id;
+      check.disabled = doc.capabilities?.canDownload === false;
+      const copy = document.createElement('span'), title = document.createElement('strong'), meta = document.createElement('small');
+      title.textContent = doc.name;
+      meta.textContent = [doc.type, doc.zones.join(' / ') || catalog.noZone, doc.plans.join(' · '),
+        check.disabled ? 'Solo lectura en Drive' : ''].filter(Boolean).join(' · ');
+      copy.append(title,meta);
+      label.append(check,copy);
+      row.append(label);
+      const link = document.createElement(check.disabled ? 'a' : 'button');
+      if (check.disabled) {
+        const original = new URL('https://drive.google.com/file/d/' + encodeURIComponent(doc.id) + '/view');
+        if (doc.resourceKey) original.searchParams.set('resourcekey',doc.resourceKey);
+        link.href = original.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Ver en Drive';
+      } else {
+        link.type = 'button';
+        link.className = 'link-button';
+        link.textContent = 'Ver';
+        link.addEventListener('click',() => openPreview(doc));
+      }
+      link.setAttribute('aria-label',link.textContent + ' · ' + doc.name);
+      row.append(link);
+      ui.list.append(row);
+    }
+    prepareSelection();
+  }
+  function prepareSelection() {
+    clearTimeout(timer);
+    preparation?.abort();
+    const request = preparation = new AbortController();
+    for (const id of files.keys()) if (!selected.has(id)) files.delete(id);
+    const chosen = visible.filter(doc => selected.has(doc.id));
+    const eligible = visible.filter(doc => doc.capabilities?.canDownload !== false).length;
+    ui.all.disabled = !eligible;
+    ui.all.checked = eligible > 0 && chosen.length === eligible;
+    ui.all.indeterminate = !!chosen.length && !ui.all.checked;
+    ui.send.disabled = ui.download.disabled = true;
+    setVisible(ui.send,true);
+    ui.feedback.textContent = chosen.length ? 'Preparando archivos…' : 'Marcá los archivos que querés enviar.';
+    if (!chosen.length) return;
+    timer = setTimeout(async () => {
+      try {
+        const pending = chosen.filter(doc => !files.has(doc.id));
+        while (pending.length) {
+          await Promise.all(pending.splice(0,3).map(async doc => {
+            const file = await downloadFile(doc,request.signal);
+            request.signal.throwIfAborted();
+            files.set(doc.id,file);
+          }));
+        }
+        if (request.signal.aborted) return;
+        const shareable = !!navigator.share && !!navigator.canShare?.({files:chosen.map(d => files.get(d.id))});
+        setVisible(ui.send,shareable);
+        ui.send.disabled = !shareable;
+        ui.download.disabled = false;
+        ui.feedback.textContent = chosen.length + (chosen.length === 1 ? ' archivo listo.' : ' archivos listos.') +
+          (shareable ? '' : ' Este navegador permite descargar la selección para adjuntarla en WhatsApp.');
+      } catch (err) {
+        if (request.signal.aborted) return;
+        request.abort();
+        ui.feedback.textContent = (err instanceof TypeError ? 'No se pudo descargar la selección.' : err.message) +
+          ' Volvé a marcar el archivo para reintentar o usá Ver para abrirlo.';
+      }
+    },180);
+  }
+  const chosenFiles = () => visible.filter(d => selected.has(d.id)).map(d => files.get(d.id));
+  ui.send.addEventListener('click', async () => {
+    const request = preparation;
+    try {
+      await navigator.share({files:chosenFiles()});
+    } catch (err) {
+      if (request !== preparation || err.name === 'AbortError') return;
+      ui.feedback.textContent = 'El dispositivo no pudo compartir esta selección. Podés descargarla para adjuntarla.';
+    }
+  });
+  ui.download.addEventListener('click',async () => {
+    const chosen = chosenFiles(), request = preparation;
+    ui.download.disabled = true;
+    try {
+      let blob = chosen[0], name = blob.name;
+      if (chosen.length > 1) {
+        const zip = new JSZip();
+        for (const file of chosen) {
+          const base = file.name.replace(/[/\\]/g,'-');
+          let entry = base, index = 2;
+          while (zip.file(entry)) entry = (index++) + ' - ' + base;
+          zip.file(entry,file);
+        }
+        blob = await zip.generateAsync({type:'blob'});
+        name = ui.provider.value + ' - ' + ui.plan.value + '.zip';
+      }
+      if (request !== preparation) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href),60000);
+    } catch {
+      if (request === preparation) ui.feedback.textContent = 'No se pudo descargar la selección. Probá con menos archivos.';
+    } finally {
+      if (request === preparation) ui.download.disabled = false;
+    }
+  });
+  ui.provider.addEventListener('change',loadProvider);
+  document.addEventListener('share:close',() => {
+    ui.provider.value = '';
+    loadProvider();
+  });
+  ui.reload.addEventListener('click',loadProvider);
+  ui.plan.addEventListener('change',updatePlan);
+  ui.zone.addEventListener('change',changeZone);
+  ui.unzoned.addEventListener('change',renderList);
+  ui.extra.addEventListener('change',updateZones);
+  ui.list.addEventListener('change',({target}) => {
+    if (target.checked) selected.add(target.value);
+    else selected.delete(target.value);
+    prepareSelection();
+  });
+  ui.all.addEventListener('change',() => {
+    selected.clear();
+    for (const check of ui.list.querySelectorAll('input:not(:disabled)')) {
+      check.checked = ui.all.checked;
+      if (check.checked) selected.add(check.value);
+    }
+    prepareSelection();
+  });
+})();

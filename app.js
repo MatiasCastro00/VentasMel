@@ -59,8 +59,9 @@ function driveProgress(message=''){
   $('pending-local').disabled=!!message;
 }
 function showView(view){
-  if(!state.mode&&!['source','setup','local'].includes(view))view='source';
-  const entering=['source','setup','local'].includes(view);
+  if(!state.mode&&!['source','setup','local','share'].includes(view))view='source';
+  if(view!=='share'&&!$('share-view').classList.contains('hidden'))document.dispatchEvent(new Event('share:close'));
+  const entering=['source','setup','local'].includes(view)||(view==='share'&&!state.mode);
   document.body.classList.toggle('choosing-source',entering);
   document.querySelectorAll('[data-entry-back]').forEach(button=>button.textContent=state.mode?'← Volver al inicio':'← Elegir dónde guardar');
   const moveFocus=document.activeElement?.closest('.view,#nav-more-menu');
@@ -68,7 +69,7 @@ function showView(view){
   $(`${view}-view`).classList.remove('hidden');
   document.querySelector('.content').scrollTop=0;
   const moreMenu=$('nav-more-menu'),moreToggle=$('nav-more-toggle');
-  moreMenu.classList.add('hidden');moreToggle.setAttribute('aria-expanded','false');moreToggle.classList.toggle('active',['add','quote','create','sellers'].includes(view));
+  moreMenu.classList.add('hidden');moreToggle.setAttribute('aria-expanded','false');moreToggle.classList.toggle('active',['add','quote','share','create','sellers'].includes(view));
   const currentNav=['source','setup','local'].includes(view)?'home':view;
   document.querySelectorAll('.nav-item').forEach(item=>{
     const active=item.dataset.view===currentNav;
@@ -79,7 +80,7 @@ function showView(view){
   $('breadcrumb-section').textContent='Espacio de trabajo';
   $('breadcrumb-separator').classList.remove('hidden');
   $('breadcrumb-current').classList.remove('hidden');
-  $('breadcrumb-current').textContent=({source:'Archivo',setup:'Google Drive',local:'Excel local',home:'Inicio',add:'Cargar venta',search:'Buscar ventas',calculator:'Calculadora',quote:'Cotización',create:'Prepagas',sellers:'Vendedores'})[view];
+  $('breadcrumb-current').textContent=({source:'Archivo',setup:'Google Drive',local:'Excel local',home:'Inicio',add:'Cargar venta',search:'Buscar ventas',calculator:'Calculadora',quote:'Cotización',share:'Compartir rápido',create:'Prepagas',sellers:'Vendedores'})[view];
   $('settings-button').classList.toggle('hidden',entering);
   if(moveFocus){
     const heading=$(`${view}-title`);

@@ -1,0 +1,31 @@
+.share-entry { margin-top: 1.25rem; }
+#share-preview { width: min(900px, 94vw); max-height: 90dvh; border: 1px solid var(--line); border-radius: 12px; padding: 1rem; background: var(--surface); color: var(--ink); }
+#share-preview::backdrop { background: rgb(20 40 35 / .55); }
+#share-preview header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+#share-preview h2 { overflow-wrap: anywhere; }
+#share-preview-body { display: grid; gap: 1rem; margin-top: 1rem; }
+#share-preview-body :is(img,iframe) { display: block; width: 100%; height: 62dvh; object-fit: contain; border: 0; }
+#share-preview-body a { justify-self: start; }
+.share-panel { display: grid; gap: 1rem; padding: clamp(16px, 2.5vw, 32px); }
+.share-panel p { margin: 0; }
+.share-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.share-filters select { width: 100%; min-width: 0; }
+.share-actions, .share-list-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.share-actions:not(:has(> :not(.hidden))) { display: none; }
+.share-actions a { color: var(--teal-dark); text-underline-offset: .18em; }
+.share-list-heading { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+.share-list-heading h2 { margin: 0; }
+.share-panel .share-check { display: flex; flex-direction: row; gap: .75rem; align-items: center; min-height: 44px; cursor: pointer; }
+.share-check input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--teal); }
+.share-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.share-row label { flex: 1; min-width: 0; }
+.share-row strong, .share-row small { display: block; overflow-wrap: anywhere; }
+.share-row strong { font-size: .94rem; }
+.share-row small { margin-top: .25rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.share-row a { color: var(--teal-dark); padding: .65rem .25rem; }
+#share-list { margin-bottom: 1.25rem; }
+#share-feedback { margin-top: .75rem; }
+@media (max-width: 700px) {
+  .share-filters { grid-template-columns: 1fr; }
+  .share-list-heading { align-items: flex-start; flex-direction: column; gap: .25rem; }
+}

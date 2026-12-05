@@ -10,6 +10,16 @@ Para el acceso directo con Google, agregar `https://matiascastro00.github.io` en
 
 La sesión y la última planilla guardadas por el navegador son específicas del dominio y habrá que conectar la cuenta nuevamente al usar la nueva dirección.
 
+## Compartir rápido
+
+La herramienta se abre desde la pantalla inicial, el menú de herramientas o **Más** en el celular. Elegí Sancor, Omint, Avalian, Premedic o DoctoRed. GitHub sirve los índices y los adjuntos públicos sin pedir una cuenta de Google. **Ver** abre los PDF y las imágenes en la página. **Actualizar documentos** vuelve a consultar el índice publicado.
+
+GitHub Actions recorre las carpetas públicas cada seis horas y cuando se ejecuta manualmente. Publica primero los adjuntos en la rama `materiales-publicos` y después los índices en `materiales/` de `main`. Los adjuntos idénticos comparten una copia. Una sincronización interrumpida conserva los últimos índices publicados. Para regenerarlos localmente, ejecutá `node scripts/sync-materiales.cjs <checkout-de-materiales-publicos>`.
+
+Elegí el plan y la zona o localidad. Los documentos conservan su nombre de Drive para distinguir variantes dentro de una misma línea de plan. Las coberturas regionales aparecen también al elegir una localidad de esa región. Podés incluir expresamente los documentos cuyo nombre y carpeta no identifican un plan o una zona. Al cambiar los filtros se limpia la selección.
+
+Marcá los archivos y tocá **Compartir archivos** cuando estén listos. En un dispositivo compatible, elegí WhatsApp, el contacto y confirmá el envío. **Descargar selección** guarda un archivo individual o reúne varios en un ZIP. El contenido de los adjuntos se prepara en el navegador.
+
 ## Cotización Omint
 
 La sección **Cotización** funciona sin iniciar sesión en Google. GitHub Actions revisa la [carpeta pública de Omint](https://drive.google.com/drive/folders/1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC) con una frecuencia programada de cinco minutos. Toma el Excel más reciente según su última modificación y publica su vigencia, provincias, planes y precios en el sitio. La carpeta y el Excel deben seguir disponibles por enlace. La publicación puede demorarse según la disponibilidad de Actions y Pages. El navegador consulta el catálogo al entrar, al regresar, cada minuto mientras está visible y antes de generar un PDF o cargar una venta. Si cambió, muestra el nuevo total para revisarlo. Si la sincronización encuentra la carpeta vacía o no puede verificar el Excel, publica el aviso y suspende las cotizaciones hasta que se recupere.

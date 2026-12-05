@@ -43,7 +43,10 @@
   <script src="vendor/pdf.classic.js" defer></script>
   <script src="quote.js?v=20261202c" defer></script>
   <script src="sales-search.js?v=20261125i" defer></script>
-  <script src="app.js?v=20261202c" defer></script>
+  <link rel="stylesheet" href="compartir.css">
+  <script src="materiales-drive.js" defer></script>
+  <script src="compartir.js" defer></script>
+  <script src="app.js?v=20261204-share" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -53,6 +56,7 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="i-calculator" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 7h8M8 11h1m5 0h1m-7 4h1m5 0h1m-7 3h1m5 0h1"/></symbol>
     <symbol id="i-quote" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M6 10H4v11h16V10h-2"/></symbol>
     <symbol id="i-create" viewBox="0 0 24 24"><path d="M3 7.5h18v12H3zM4 7V5h7l2 2"/><path d="M9 12h6"/></symbol>
     <symbol id="i-sellers" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m1-15a3 3 0 0 1 0 6m2 2a5 5 0 0 1 3 5v2"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
@@ -129,11 +133,13 @@
         <div class="nav-label tools-label">Herramientas</div>
         <button class="nav-item" data-view="calculator"><svg class="ui-icon" aria-hidden="true"><use href="#i-calculator"></use></svg> Calculadora</button>
         <button class="nav-item desktop-nav-item" data-view="quote"><svg class="ui-icon" aria-hidden="true"><use href="#i-quote"></use></svg> Cotización</button>
+        <button class="nav-item desktop-nav-item" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
         <button class="nav-item desktop-nav-item" data-view="create"><svg class="ui-icon" aria-hidden="true"><use href="#i-create"></use></svg> Modificar prepagas</button><button class="nav-item desktop-nav-item leader-create-nav hidden" data-view="sellers" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-sellers"></use></svg> Vendedores</button>
         <button class="nav-more-toggle phone-nav-item" id="nav-more-toggle" type="button" aria-label="Más opciones" aria-expanded="false" aria-controls="nav-more-menu"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
         <div class="nav-more-menu phone-nav-item hidden" id="nav-more-menu" aria-label="Más opciones">
           <button class="nav-item" data-view="add"><svg class="ui-icon" aria-hidden="true"><use href="#i-add"></use></svg> Cargar venta</button>
           <button class="nav-item" data-view="quote"><svg class="ui-icon" aria-hidden="true"><use href="#i-quote"></use></svg> Cotización</button>
+          <button class="nav-item" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
           <button class="nav-item" data-view="create"><svg class="ui-icon" aria-hidden="true"><use href="#i-create"></use></svg> Modificar prepagas</button><button class="nav-item leader-create-nav hidden" data-view="sellers" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-sellers"></use></svg> Vendedores</button>
         </div>
       </nav>
@@ -177,6 +183,7 @@
               <b>Elegir Excel <span aria-hidden="true">→</span></b>
             </button>
           </div>
+          <button type="button" class="button outline share-entry" data-view="share"><svg class="ui-icon" aria-hidden="true"><use href="#i-share"></use></svg> Compartir rápido</button>
         </section>
         <section id="setup-view" class="view entry-view hidden" aria-labelledby="setup-title">
           <button type="button" class="entry-back" data-entry-back>← Volver</button>
@@ -270,6 +277,38 @@
             </svg>
           </header><div id="calculator-seller-row" class="panel leader-seller-picker hidden"><label>Vendedor<select id="calculator-seller"></select></label></div><div id="calculator-workspace" class="panel calculator-workspace"><div class="calculator-workspace-heading"><div><h2>Prepagas a calcular</h2><p>Elegí cuáles incluir y definí sus fechas.</p></div><button class="button outline" id="calculator-select-all" type="button">Incluir todas</button></div><fieldset class="bulk-period"><legend>Período para todas las prepagas</legend><div class="period-actions"><button class="button outline" data-month-offset="0" type="button">Este mes</button><button class="button outline" data-month-offset="-1" type="button">Mes anterior</button></div><label>Desde<input id="bulk-from" type="date"></label><label>Hasta<input id="bulk-to" type="date"></label><button class="button outline" id="apply-period" type="button">Aplicar a todas</button></fieldset><div id="calculator-list" class="calculator-list"></div><div class="calculator-actions"><label class="include-paid"><input id="calculator-include-paid" type="checkbox"><span><strong>Contar ventas pagadas</strong><small>Por defecto se calculan solo las pendientes.</small></span></label><button class="button primary" id="calculate-button" type="button">Calcular ganancias</button></div></div><div id="calculator-results" class="hidden"><h2 class="section-title">Tu cálculo</h2><div id="calculator-breakdown"></div></div></section>
 
+        <section id="share-view" class="view hidden" aria-labelledby="share-title">
+          <button type="button" class="entry-back" data-entry-back>← Volver</button>
+          <header class="chapter-heading"><div class="chapter-copy">
+            <h1 id="share-title">Compartir rápido<span class="accent">.</span></h1>
+            <p class="lead">Elegí las cartillas y coberturas que querés enviarle a tu cliente.</p>
+          </div></header>
+          <div class="panel share-panel">
+            <div class="share-filters">
+              <label>Prepaga<select id="share-provider"><option value="">Elegí una prepaga</option></select></label>
+              <label>Plan<select id="share-plan" disabled><option value="">Elegí un plan</option></select></label>
+              <label>Zona o localidad<select id="share-zone" disabled><option value="">Todas las zonas</option></select></label>
+            </div>
+            <p id="share-status" class="muted" role="status">Elegí una prepaga para consultar sus documentos.</p>
+            <div class="share-actions">
+              <button type="button" id="share-reload" class="button outline hidden">Actualizar documentos</button>
+              <a id="share-folder" class="hidden" target="_blank" rel="noopener noreferrer">Abrir carpeta en Drive</a></div>
+            <label id="share-extra-label" class="share-check hidden"><input type="checkbox" id="share-extra"> Incluir documentos sin plan indicado</label>
+            <label id="share-unzoned-label" class="share-check hidden"><input type="checkbox" id="share-unzoned"> Incluir cartillas sin zona indicada</label>
+            <div id="share-results" class="hidden">
+              <div class="share-list-heading"><h2>Documentos disponibles</h2>
+                <label class="share-check"><input type="checkbox" id="share-all"> Seleccionar todos los visibles</label></div>
+              <div id="share-list"></div>
+              <div class="share-actions"><button type="button" id="share-send" class="button primary" disabled>Compartir archivos</button>
+                <button type="button" id="share-download" class="button outline" disabled>Descargar selección</button></div>
+              <p id="share-feedback" role="status" class="muted"></p>
+            </div>
+          </div>
+          <dialog id="share-preview" aria-labelledby="share-preview-title">
+            <header><h2 id="share-preview-title"></h2><form method="dialog"><button type="submit" class="button outline">Cerrar</button></form></header>
+            <div id="share-preview-body"></div>
+          </dialog>
+        </section>
         <section id="quote-view" class="view hidden" aria-labelledby="quote-title"><header class="chapter-heading">
             <div class="chapter-copy"><h1 id="quote-title">Cotización<span class="accent">.</span></h1><p class="lead">Elegí un plan y agregá los integrantes para calcular el precio del grupo.</p></div>
             <svg class="chapter-art art-entry" viewBox="0 0 144 94" aria-hidden="true" focusable="false">

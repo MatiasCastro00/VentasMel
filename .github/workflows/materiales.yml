@@ -1,0 +1,68 @@
+name: Actualizar cartillas y coberturas
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-materiales.cjs'
+      - 'materiales-drive.js'
+      - '.github/workflows/materiales.yml'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-materiales
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          ref: materiales-publicos
+          path: adjuntos-publicos
+      - run: node scripts/sync-materiales.cjs adjuntos-publicos
+      - name: Subir adjuntos públicos
+        working-directory: adjuntos-publicos
+        run: |
+          git add -A -- archivos/
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Sincronizar adjuntos públicos de las prepagas'
+            git push origin HEAD:materiales-publicos
+          fi
+      - name: Publicar índices verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- materiales/
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Actualizar cartillas y coberturas públicas'
+            for attempt in 1 2 3; do
+              git pull --rebase origin main
+              if git push origin HEAD:main; then break; fi
+              if [ "$attempt" = 3 ]; then exit 1; fi
+            done
+          fi
+          base="https://matiascastro00.github.io/VentasMel"
+          for file in materiales/*.json; do
+            if ! curl -fsSL --max-time 20 "$base/$file?rev=$(git rev-parse HEAD)" | cmp -s "$file" -; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              break
+            fi
+          done
