@@ -4,7 +4,11 @@
 #share-preview header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 #share-preview h2 { overflow-wrap: anywhere; }
 #share-preview-body { display: grid; gap: 1rem; margin-top: 1rem; }
-#share-preview-body :is(img,iframe) { display: block; width: 100%; height: 62dvh; object-fit: contain; border: 0; }
+#share-preview-body img { display: block; width: 100%; height: 62dvh; object-fit: contain; }
+#share-preview-body section { min-width: 0; }
+#share-preview-body canvas:not([hidden]) { display: block; width: 100%; height: auto; background: white; }
+.share-page-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+.share-page-controls button[hidden] { display: none; }
 #share-preview-body a { justify-self: start; }
 .share-panel { display: grid; gap: 1rem; padding: clamp(16px, 2.5vw, 32px); }
 .share-panel p { margin: 0; }

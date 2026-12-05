@@ -32,6 +32,75 @@
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = '';
   });
+  async function showPdf(file, signal) {
+    const viewer = document.createElement('section'), controls = document.createElement('div');
+    const previous = document.createElement('button'), next = document.createElement('button');
+    const status = document.createElement('span'), canvas = document.createElement('canvas');
+    controls.className = 'share-page-controls';
+    previous.type = next.type = 'button';
+    previous.className = next.className = 'button outline';
+    previous.textContent = 'Anterior';
+    next.textContent = 'Siguiente';
+    status.setAttribute('role','status');
+    status.textContent = 'Preparando vista previa…';
+    previous.disabled = next.disabled = true;
+    canvas.hidden = true;
+    canvas.setAttribute('role','img');
+    controls.append(previous,status,next);
+    viewer.append(controls,canvas);
+    previewBody.prepend(viewer);
+    let loading, rendering, pdf, current = 1;
+    signal.addEventListener('abort',() => {
+      rendering?.cancel();
+      loading?.destroy().catch(() => {});
+    },{once:true});
+    const failed = () => {
+      if (!signal.aborted) status.textContent = 'No se pudo mostrar la página. Podés descargar el PDF.';
+    };
+    async function render(number) {
+      previous.disabled = next.disabled = true;
+      status.textContent = 'Cargando página ' + number + '…';
+      try {
+        const page = await pdf.getPage(number);
+        if (signal.aborted) return;
+        const base = page.getViewport({scale:1});
+        const width = viewer.clientWidth * Math.min(window.devicePixelRatio || 1,3);
+        const scale = Math.min(width / base.width, 3000 / Math.max(base.width,base.height));
+        const viewport = page.getViewport({scale});
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        rendering = page.render({canvas,canvasContext:canvas.getContext('2d'),viewport});
+        await rendering.promise;
+        if (signal.aborted) return;
+        current = number;
+        status.textContent = 'Página ' + current + ' de ' + pdf.numPages;
+        canvas.setAttribute('aria-label',file.name + ', ' + status.textContent);
+        canvas.hidden = false;
+        page.cleanup();
+      } catch {
+        failed();
+      } finally {
+        rendering = null;
+        previous.disabled = current <= 1;
+        next.disabled = current >= pdf.numPages;
+      }
+    }
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      if (signal.aborted) return;
+      const pdfjs = globalThis.pdfjsLib;
+      pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.classic.js',document.baseURI).href;
+      loading = pdfjs.getDocument({data,useSystemFonts:true,isEvalSupported:false});
+      pdf = await loading.promise;
+      if (signal.aborted) return;
+      previous.hidden = next.hidden = pdf.numPages === 1;
+      previous.addEventListener('click',() => render(current - 1));
+      next.addEventListener('click',() => render(current + 1));
+      await render(1);
+    } catch {
+      failed();
+    }
+  }
   async function openPreview(doc) {
     previewRequest?.abort();
     const request = previewRequest = new AbortController();
@@ -48,8 +117,10 @@
       save.className = 'button outline';
       save.textContent = 'Descargar archivo';
       previewBody.replaceChildren(save);
-      if (file.type === 'application/pdf' || ['image/jpeg','image/png'].includes(file.type)) {
-        const frame = document.createElement(file.type === 'application/pdf' ? 'iframe' : 'img');
+      if (file.type === 'application/pdf') {
+        await showPdf(file,request.signal);
+      } else if (['image/jpeg','image/png'].includes(file.type)) {
+        const frame = document.createElement('img');
         frame.src = previewUrl;
         frame.title = frame.alt = doc.name;
         previewBody.prepend(frame);
