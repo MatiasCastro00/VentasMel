@@ -83,13 +83,17 @@ const MaterialesDrive = (() => {
     if (named.length) return named.map(place => [...zones,({MDQ:'MAR DEL PLATA', BBLANCA:'BAHIA BLANCA'})[place] || place]);
     return zones.length ? [zones] : [];
   }
+  // Estas cartillas enumeran CABA y GBA, pero Drive no indica la zona en el nombre ni en la carpeta.
+  const sancorCartillasAmba = new Set(['16iy3D2c8sSoTFG6FZ2Aq4GN1pTdYjDao','1Panuydod7dSmgjPH_58ODDUZEjuBR7Be']);
   function describe(provider, kind, path, file) {
     const title = normalize(file.name);
     let type = kind;
     if (/CARTILLA|PRESTADORES/.test(title) || path.slice(1).some(p => /CARTILLA/.test(normalize(p)))) type = 'Cartilla';
     if (/DETALLE DE COBERTURA/.test(normalize(path.join(' ')))) type = 'Cobertura';
     const plans = planNames(provider,file.name,path);
-    return {...file, type, path, plans:plans.length ? plans : [noPlan], zones:zonePaths(path,file.name).map(parts => parts.join(' › '))};
+    const zones = zonePaths(path,file.name).map(parts => parts.join(' › '));
+    if (!zones.length && provider === 'Sancor' && type === 'Cartilla' && sancorCartillasAmba.has(file.id)) zones.push('AMBA');
+    return {...file, type, path, plans:plans.length ? plans : [noPlan], zones};
   }
   function matchesPlan(doc, provider, plan) {
     if (provider === 'Omint' && plan.includes('-') && doc.plans.includes(plan.split('-')[0])) return true;

@@ -143,7 +143,6 @@
     catalogRequest?.abort();
     const request = catalogRequest = new AbortController();
     const provider = ui.provider.value;
-    document.getElementById('share-zone-label').textContent = provider === 'Sancor' ? 'Zona de la cartilla' : 'Zona o localidad';
     documents = [];
     options(ui.plan,'Elegí un plan',[]);
     updatePlan();
@@ -188,7 +187,7 @@
   }
   function updateZones() {
     const sancor = ui.provider.value === 'Sancor';
-    const docs = forPlan().filter(doc => !sancor || doc.type !== 'Cobertura');
+    const docs = forPlan();
     const zones = [...new Set(docs.flatMap(d => d.zones.flatMap(zone => {
       const parts = zone.split(' › ');
       return parts.map((_,i) => parts.slice(0,i+1).join(' › '));
