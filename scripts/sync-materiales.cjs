@@ -89,7 +89,7 @@ async function copyPublicFile(doc, previous, directory) {
 function cartillasOmint() {
   const folder = path.resolve(__dirname,'../materiales/cartillas-omint');
   return fs.readdirSync(folder).filter(name => name.endsWith('.pdf')).sort().reverse().map(asset => {
-    const match = /^Omint (4021|4500) - (Capital Federal|GBA Zona Norte|GBA Zona Oeste) - (\d{4})-(\d{2})-(\d{2})\.pdf$/.exec(asset);
+    const match = /^Omint (4021|4500) - (Capital Federal|GBA Zona (?:Norte|Oeste|Sur)) - (\d{4})-(\d{2})-(\d{2})\.pdf$/.exec(asset);
     if (!match) throw Error('Revisá el plan, la zona y la fecha de ' + asset);
     const [,plan,zone,year,month,day] = match;
     return {
@@ -97,6 +97,14 @@ function cartillasOmint() {
       name:`Cartilla ${plan} - ${zone} - ${day}-${month}-${year}.pdf`,
       plans:[plan], zones:[zone.toUpperCase().replace('GBA ', 'GBA › ')]
     };
+  });
+}
+
+function coberturasOmint(documents) {
+  return documents.filter(doc => doc.type === 'Cobertura').flatMap(doc => {
+    const plans = [...new Set(doc.plans.map(plan => plan.split('-')[0]))]
+      .filter(plan => plan === '4021' || plan === '4500');
+    return plans.length ? [{...doc,plans}] : [];
   });
 }
 
@@ -112,7 +120,8 @@ async function sync(checkout) {
     const previous = fs.existsSync(output) ? JSON.parse(fs.readFileSync(output,'utf8')) : [];
     const previousById = new Map(previous.map(row => [row.id,row]));
     const documents = await readCatalog(provider,listFolder,new AbortController().signal);
-    const rows = documents.map(({id,name,mimeType,resourceKey,type,plans,zones}) =>
+    const selected = provider === 'Omint' ? coberturasOmint(documents) : documents;
+    const rows = selected.map(({id,name,mimeType,resourceKey,type,plans,zones}) =>
       ({id,name,mimeType,resourceKey,type,plans,zones}));
     for (let start = 0; start < rows.length; start += 6) {
       await Promise.all(rows.slice(start,start+6).map(async row => {
@@ -129,5 +138,5 @@ async function sync(checkout) {
     if (/^[a-f0-9]{64}\.\w+$/.test(name) && !references.has(name)) fs.unlinkSync(path.join(directory,name));
   }
 }
-module.exports = {publicEntries,cartillasOmint};
+module.exports = {publicEntries,cartillasOmint,coberturasOmint};
 if (require.main === module) sync(process.argv[2]).catch(error => {console.error(error.message); process.exitCode = 1;});
