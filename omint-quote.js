@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   let pinned=null;
   let rates=null, checking=false, pending=null;
   const source=$('quote-source'), syncButton=$('quote-sync');
+  const contributionType=$('quote-contribution-type'), contributionValue=$('quote-contribution-value');
 
   const pinButton=$('pin-quote'),comparison=$('quote-comparison');
   const message=value=>{quote=null;pdfButton.disabled=true;saleButton.disabled=true;result.textContent=value;renderComparison()};
@@ -13,7 +14,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const money=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(value);
   function comparisonContext(){
     const values=root=>[...root.querySelectorAll('input,select')].map(field=>field.value);
-    return JSON.stringify([province.value,values(members),values(discounts),$('quote-include-iva').checked,$('quote-include-iibb').checked]);
+    return JSON.stringify([province.value,values(members),values(discounts),contributionType.value,contributionValue.value,$('quote-include-iva').checked,$('quote-include-iibb').checked]);
   }
   function renderComparison(){
     pinButton.disabled=!quote;
@@ -35,7 +36,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     pdf.disabled=checking;
     pdf.addEventListener('click',()=>withCurrentPrices(first,true,generatePdf));
     const difference=document.createElement('p');
-    difference.textContent='Elegí otro plan para comparar con los mismos integrantes, descuentos e impuestos.';
+    difference.textContent='Elegí otro plan para comparar con los mismos integrantes, descuentos, aportes e impuestos.';
     comparison.replaceChildren(line,pdf,difference);
     if(other){
       const delta=quote.total-first.total;
@@ -207,8 +208,18 @@ document.addEventListener('DOMContentLoaded',()=>{
     const iibbRate=$('quote-include-iibb').checked?4:0;
     const iva=Math.round(subtotal*ivaRate/100);
     const iibb=Math.round(subtotal*iibbRate/100);
-    const final=subtotal+iva+iibb;
-    quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,iibbRate,iibb,total:final};pdfButton.disabled=false;saleButton.disabled=false;
+    const dueCents=afterPercent*100-fixedCents+(iva+iibb)*100;
+    let contributionCents=0;
+    if(contributionType.value){
+      const amount=parseFixedAmount(contributionValue.value.trim());
+      const cents=Math.round(amount*100);
+      if(!Number.isSafeInteger(cents*765)||cents<=0)return message('Ingresá un importe de aportes o sueldo bruto mayor que cero, con hasta dos decimales.');
+      // 7,65 % del sueldo bruto, o 7,65 % del aporte dividido por 0,03.
+      contributionCents=Math.round(cents*765/(contributionType.value==='health'?300:10000));
+    }
+    const appliedCents=Math.min(contributionCents,dueCents);
+    const contribution=appliedCents/100,final=(dueCents-appliedCents)/100;
+    quote={province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,iibbRate,iibb,contribution,total:final};pdfButton.disabled=false;saleButton.disabled=false;
     const totalDiscount=[percentPoints?percentPoints/100+'%':'',fixedCents?money(fixedCents/100):''].filter(Boolean).join(' + ')||'0%';
     result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate||iibbRate?' e impuestos':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalDiscount} · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
     const breakdown=document.createElement('div');breakdown.className='omint-capita-breakdown';const heading=document.createElement('b');heading.textContent='Importe por cápita';breakdown.append(heading);
@@ -226,7 +237,15 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(iibbRate)taxes.push(`Ingresos Brutos (4 %): ${money(iibb)}`);
     const tax=document.createElement('span');
     tax.textContent=taxes.length?[`Subtotal con descuentos: ${money(subtotal)}`,...taxes].join(' · '):'Sin impuestos agregados';
-    result.append(strong,note,tax,breakdown);
+    result.append(strong,note,tax);
+    if(contributionType.value){
+      strong.textContent=`Total a pagar: ${money(final)}`;
+      const line=document.createElement('span');
+      line.textContent=`Antes de aportes: ${money(dueCents/100)} · Aportes aplicados: −${money(contribution)}`;
+      if(contributionCents>dueCents)line.textContent+=` · Aportes calculados: ${money(contributionCents/100)} (superan la cuota)`;
+      result.append(line);
+    }
+    result.append(breakdown);
     quote.source=rates.source;
     renderComparison();
   }
@@ -243,6 +262,21 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.addEventListener('pageshow',syncSelectors);
   category.addEventListener('focus',syncSelectors);plan.addEventListener('focus',syncSelectors);
   syncSelectors();
+  function syncContribution(){
+    const active=Boolean(contributionType.value),salary=contributionType.value==='salary';
+    $('quote-contribution-field').classList[active?'remove':'add']('hidden');
+    $('quote-contribution-label').textContent=salary?'Sueldo bruto ($)':'Aporte de obra social ($)';
+    contributionValue.placeholder=salary?'Ej. 1.000.000':'Ej. 30.000';
+    contributionValue.disabled=!active;
+  }
+  syncContribution();
+  window.addEventListener('pageshow',syncContribution);
+  contributionType.addEventListener('change',()=>{
+    contributionValue.value='';
+    syncContribution();
+    calculate();
+  });
+  contributionValue.addEventListener('input',calculate);
   $('quote-include-iibb').addEventListener('change',calculate);
   $('quote-include-iva').addEventListener('change',calculate);plan.addEventListener('change',calculate);$('quote-add-member').addEventListener('click',addMember);$('quote-add-discount').addEventListener('click',()=>addDiscount());
   pdfButton.addEventListener('click',()=>withCurrentPrices(quote,false,generatePdf));

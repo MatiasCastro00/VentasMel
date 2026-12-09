@@ -44,6 +44,39 @@ function sampleWorkbook(price) {
   return XLSX.write(book,{type:'buffer',bookType:'xls'});
 }
 
+async function verifyPdfDownload(quote) {
+  let download;
+  const link = {click() { download = fetch(this.href); }, remove() {}};
+  const context = vm.createContext({
+    Blob, URL, setTimeout(fn, delay) { if (delay < 60000) return setTimeout(fn, delay); },
+    document: {createElement: () => link, body: {append() {}}}
+  });
+  for (const file of ['vendor/pdf-lib.min.js', 'omint-logo-data.js', 'omint-pdf.js']) {
+    vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+  }
+  await context.downloadOmintPdf(quote, 'María Pérez');
+  try {
+    const response = await download;
+    assert.equal(response.headers.get('content-type'), 'application/pdf');
+    assert.equal(link.download, `María Pérez ${quote.plan}.pdf`);
+    const data = await response.arrayBuffer();
+    const raw = Buffer.from(data).toString('latin1');
+    const trailer = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(raw);
+    assert.ok(trailer);
+    assert.equal(raw.slice(Number(trailer[1]), Number(trailer[1]) + 4), 'xref');
+
+    globalThis.DOMMatrix ??= class {};
+    const {readQuotePdf} = await import('./quote.mjs');
+    const imported = await readQuotePdf({name: link.download, size: data.byteLength, arrayBuffer: async () => data});
+    assert.equal(imported.name, 'María Pérez');
+    assert.deepEqual(imported.discounts, Array.from(quote.reductions, item => item.amount));
+    // Los aportes cubren parte del pago, sin alterar la base de comisión.
+    assert.equal(imported.value - imported.discounts.reduce((sum, value) => sum + value, 0), quote.total + quote.contribution);
+  } finally {
+    URL.revokeObjectURL(link.href);
+  }
+}
+
 async function main() {
   const elements = new Map();
   const get = id => {
@@ -113,6 +146,33 @@ async function main() {
   get('quote-include-iva').checked=true; await get('quote-include-iva').fire('change'); await get('quote-load-sale').fire('click');
   assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
   assert.equal(loaded.total,loaded.subtotal+loaded.iva+loaded.iibb);
+  const beforeContributions=loaded.total;
+  const source=get('quote-contribution-type'),amountInput=get('quote-contribution-value');
+  await get('pin-quote').fire('click');
+  for(const [kind,raw] of [['salary','1.000.000'],['health','30.000,00']]){
+    source.value=kind;await source.fire('change');
+    assert.equal(amountInput.value,'');
+    assert(get('quote-generate-pdf').disabled);
+    assert.match(get('quote-comparison').textContent,/Cambiaste las condiciones/);
+    amountInput.value=raw;await amountInput.fire('input');await get('quote-load-sale').fire('click');
+    assert.equal(loaded.contribution,76500);
+    assert.equal(loaded.total,beforeContributions-76500);
+    assert.equal(loaded.reductions.length,1);
+    assert(!JSON.stringify(loaded).includes(raw));
+  }
+  await verifyPdfDownload(loaded);
+  for(const raw of ['-200','0','12,1234','abc']){
+    amountInput.value=raw;await amountInput.fire('input');
+    assert(get('quote-load-sale').disabled && get('quote-generate-pdf').disabled);
+  }
+  amountInput.value='100,10';await amountInput.fire('input');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.contribution,255.26);
+  amountInput.value='1.000.000';await amountInput.fire('input');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.total,0);
+  assert.equal(loaded.contribution,beforeContributions);
+  source.value='';await source.fire('change');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.total,beforeContributions);
+  assert(amountInput.disabled);
   iibbToggle.checked=false;await iibbToggle.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.total,loaded.subtotal+loaded.iva);
   assert.match(get('quote-source').textContent,new RegExp(loaded.source));
@@ -128,6 +188,7 @@ async function main() {
     assert.equal(loaded.reductions[1].amount,amount,raw);
     assert.equal(loaded.subtotal,Math.round(expected*.8)-amount,raw);
     assert.equal(loaded.total,loaded.subtotal+Math.round(loaded.subtotal*.105),raw);
+    if (raw === '101,268') await verifyPdfDownload(loaded);
   }
   for(const raw of ['101,26,8','101.268,500','-101268']){
     value.value=raw;await value.fire('input');
