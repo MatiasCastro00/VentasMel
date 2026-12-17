@@ -498,7 +498,19 @@ body.dark .calculator-total, body.dark .toast:not(.error) { background: var(--co
 .record-toggle { padding: 4px 0; font-weight: 700; color: var(--teal-dark); }
 .record-toggle::before { content: '›'; display: inline-block; margin-right: 8px; }
 .record-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
-#results-body tr:not(.sale-record-detail) { cursor: pointer; }
+#results-body tbody tr:not(.sale-record-detail,.sales-month) { cursor: pointer; }
+#search-view .sales-month th {
+  background: var(--sand);
+  color: var(--ink);
+  font-size: 15px;
+  border-block: 1px solid var(--line);
+}
+.sales-month span {
+  margin-inline-start: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .sale-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(128px,1fr)); gap: 14px; margin: 5px 0 15px; }
 .sale-facts dt { font-size: 12px; color: var(--muted); }
 .sale-facts dd { margin: 3px 0 0; overflow-wrap: anywhere; }
@@ -512,6 +524,9 @@ body.dark .calculator-total, body.dark .toast:not(.error) { background: var(--co
 #quote-comparison p { margin: 6px 0 0; }
 #create-import-provider { margin: 0 0 18px; }
 @media(max-width:900px) and (orientation:portrait) {
+  #search-view .sales-table tbody + tbody { margin-top: 22px; }
+  #search-view .sales-table tr.sales-month { display: block; padding: 0; border: 0; box-shadow: none; }
+  #search-view .sales-month th { display: block; border-radius: 8px; border: 1px solid var(--line); }
   #search-view .sales-table tbody tr:not(.sale-record-detail)>td { grid-column: auto; font-size: 14px; padding: 7px 0; }
   #search-view .sales-table tbody tr:not(.sale-record-detail)>td[data-label="Cliente"] { grid-column: 1/-1; order: -1; }
   #search-view .sales-table .sale-record-detail { display: block; }

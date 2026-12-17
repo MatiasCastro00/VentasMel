@@ -17,8 +17,35 @@ const salesColumns = [
   {key:'payment', label:'Pago', compact:true, value:row=>salePaid(row)?'Pagada':'Pendiente'}
 ];
 const salesCollator = new Intl.Collator('es-AR',{numeric:true,sensitivity:'base'});
+const salesMonthFormat = new Intl.DateTimeFormat('es-AR',{month:'long',year:'numeric'});
 let searchOrder = '';
 let searchDescending = false;
+
+function groupSalesByMonth(results,oldestFirst){
+  const months=new Map(), undated=[];
+  for(const result of results){
+    const iso=dateISO(result.row.values[0]);
+    if(!iso || formatLocalISO(isoLocalDate(iso))!==iso){
+      undated.push(result);
+      continue;
+    }
+    const month=iso.slice(0,7);
+    if(!months.has(month))months.set(month,[]);
+    months.get(month).push(result);
+  }
+  const keys=[...months.keys()].sort();
+  if(!oldestFirst)keys.reverse();
+  const groups=keys.map(month=>{
+    const label=salesMonthFormat.format(isoLocalDate(month+'-01'));
+    return {label:label[0].toUpperCase()+label.slice(1),items:months.get(month)};
+  });
+  if(undated.length)groups.push({label:'Sin fecha de alta válida',items:undated});
+  return groups;
+}
+
+function salesCount(count){
+  return count+(count===1?' venta':' ventas');
+}
 
 function comparableValue(column,row,seller) {
   const value=column.value(row,seller);
@@ -164,10 +191,25 @@ function renderResults(){
     const diff=sortColumn.numeric ? a.key-b.key : salesCollator.compare(a.key,b.key);
     return searchDescending ? -diff : diff;
   });
-  $('result-count').textContent=results.length+(results.length===1?' venta':' ventas');
-  const body=$('results-body');body.replaceChildren();
+  $('result-count').textContent=salesCount(results.length);
+  const table=$('results-body');
+  for(const body of [...table.tBodies])body.remove();
   const fragment=document.createDocumentFragment();
-  results.forEach(({row,seller},index)=>renderSaleRecord(fragment,row,seller,columns,index));
-  body.append(fragment);
+  let index=0;
+  const oldestFirst=searchOrder==='date' && !searchDescending;
+  for(const {label,items} of groupSalesByMonth(results,oldestFirst)){
+    const body=document.createElement('tbody');
+    const header=body.insertRow();
+    header.className='sales-month';
+    const title=document.createElement('th'),count=document.createElement('span');
+    title.scope='rowgroup';
+    title.colSpan=columns.length;
+    count.textContent=salesCount(items.length);
+    title.append(label+' ',count);
+    header.append(title);
+    for(const {row,seller} of items)renderSaleRecord(body,row,seller,columns,index++);
+    fragment.append(body);
+  }
+  table.append(fragment);
   $('empty-results').classList.toggle('hidden',results.length>0);
 }
