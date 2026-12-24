@@ -37,3 +37,7 @@ La cotización carga inicialmente el 20 % de afiliación PyME durante un año; s
 En **Aportes**, elegí **Sueldo bruto** para descontar el 7,65 % del sueldo o **Aporte de obra social** para dividir el importe ingresado por 0,03 y aplicar el 7,65 % al resultado. La deducción se redondea a centavos y se aplica una sola vez después de los impuestos, hasta cubrir la cuota. El PDF muestra el aporte aplicado y el total a pagar. El sueldo queda fuera del PDF. Los aportes no modifican las bonificaciones ni la base de comisión al cargar la venta.
 
 En **Modificar prepagas**, el botón **Agregar página de Omint** crea su pestaña de ventas en la planilla abierta.
+
+Al elegir un tipo de aporte, el IVA se desmarca y queda deshabilitado. Al volver a **Sin aportes**, se puede seleccionar nuevamente.
+
+Al importar una cotización PDF sin texto, el navegador intenta reconocer el texto de las páginas escaneadas. La primera lectura descarga los componentes de reconocimiento desde el sitio y puede tardar; el documento se procesa en el dispositivo. Revisá siempre los datos reconocidos antes de guardar, especialmente importes y nombre.

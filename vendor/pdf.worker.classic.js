@@ -1,5 +1,5 @@
 (function () {
-const moduleUrl = document.currentScript.src;
+const moduleUrl = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : self.location.href;
 /**
  * @licstart The following is the entire license notice for the
  * JavaScript code in this page

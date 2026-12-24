@@ -146,16 +146,19 @@ async function main() {
   get('quote-include-iva').checked=true; await get('quote-include-iva').fire('change'); await get('quote-load-sale').fire('click');
   assert.equal(loaded.iva,Math.round(loaded.subtotal*.105));
   assert.equal(loaded.total,loaded.subtotal+loaded.iva+loaded.iibb);
-  const beforeContributions=loaded.total;
+  const beforeContributions=loaded.subtotal+loaded.iibb;
   const source=get('quote-contribution-type'),amountInput=get('quote-contribution-value');
   await get('pin-quote').fire('click');
   for(const [kind,raw] of [['salary','1.000.000'],['health','30.000,00']]){
     source.value=kind;await source.fire('change');
+    assert(get('quote-include-iva').disabled);
+    assert.equal(get('quote-include-iva').checked,false);
     assert.equal(amountInput.value,'');
     assert(get('quote-generate-pdf').disabled);
     assert.match(get('quote-comparison').textContent,/Cambiaste las condiciones/);
     amountInput.value=raw;await amountInput.fire('input');await get('quote-load-sale').fire('click');
     assert.equal(loaded.contribution,76500);
+    assert.equal(loaded.iva,0);
     assert.equal(loaded.total,beforeContributions-76500);
     assert.equal(loaded.reductions.length,1);
     assert(!JSON.stringify(loaded).includes(raw));
@@ -173,6 +176,8 @@ async function main() {
   source.value='';await source.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.total,beforeContributions);
   assert(amountInput.disabled);
+  assert.equal(get('quote-include-iva').disabled,false);
+  get('quote-include-iva').checked=true;await get('quote-include-iva').fire('change');
   iibbToggle.checked=false;await iibbToggle.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.total,loaded.subtotal+loaded.iva);
   assert.match(get('quote-source').textContent,new RegExp(loaded.source));

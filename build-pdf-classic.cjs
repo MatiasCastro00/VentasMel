@@ -4,7 +4,7 @@ for (const name of ['pdf', 'pdf.worker']) {
   const source = fs.readFileSync(`vendor/${name}.min.mjs`, 'utf8');
   if (!/export\{[^}]+\};\s*$/.test(source)) throw Error(`Unexpected PDF.js exports: ${name}`);
   const classic = source.replace(/export\{[^}]+\};\s*$/, '').replaceAll('import.meta.url', 'moduleUrl');
-  fs.writeFileSync(`vendor/${name}.classic.js`, `(function () {\nconst moduleUrl = document.currentScript.src;\n${classic}\n})();\n`);
+  fs.writeFileSync(`vendor/${name}.classic.js`, `(function () {\nconst moduleUrl = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : self.location.href;\n${classic}\n})();\n`);
 }
 const quote = fs.readFileSync('quote.mjs', 'utf8')
   .replaceAll('export function ', 'function ').replaceAll('export async function ', 'async function ')

@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     if(fixedCents>afterPercent*100)return message('Los descuentos no pueden superar el valor de la cuota.');
     const subtotal=(afterPercent*100-fixedCents)/100;
-    const ivaRate=$('quote-include-iva').checked?10.5:0;
+    const ivaRate=!contributionType.value&&$('quote-include-iva').checked?10.5:0;
     const iibbRate=$('quote-include-iibb').checked?4:0;
     const iva=Math.round(subtotal*ivaRate/100);
     const iibb=Math.round(subtotal*iibbRate/100);
@@ -264,6 +264,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   syncSelectors();
   function syncContribution(){
     const active=Boolean(contributionType.value),salary=contributionType.value==='salary';
+    const iva=$('quote-include-iva');
+    if(active)iva.checked=false;
+    iva.disabled=active;
     $('quote-contribution-field').classList[active?'remove':'add']('hidden');
     $('quote-contribution-label').textContent=salary?'Sueldo bruto ($)':'Aporte de obra social ($)';
     contributionValue.placeholder=salary?'Ej. 1.000.000':'Ej. 30.000';

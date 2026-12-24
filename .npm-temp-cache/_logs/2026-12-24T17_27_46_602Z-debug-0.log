@@ -1,0 +1,19 @@
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.20.0
+2 info using node@v26.13.1
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:F:\Developer\Web\VentasMel\.npmrc
+5 silly config load:file:C:\Users\Elmr\.npmrc
+6 silly config load:file:C:\Users\Elmr\AppData\Roaming\npm\etc\npmrc
+7 verbose title npm view @tesseract.js-data/spa version dist.tarball
+8 verbose argv "view" "@tesseract.js-data/spa" "version" "dist.tarball" "--cache" "F:/Developer/Web/VentasMel/.npm-temp-cache"
+9 verbose logfile logs-max:10 dir:F:\Developer\Web\VentasMel\.npm-temp-cache\_logs\2026-12-24T17_27_46_602Z-
+10 verbose logfile F:\Developer\Web\VentasMel\.npm-temp-cache\_logs\2026-12-24T17_27_46_602Z-debug-0.log
+11 silly logfile done cleaning log files
+12 http fetch GET 200 https://registry.npmjs.org/@tesseract.js-data%2fspa 1154ms (cache miss)
+13 verbose cwd F:\Developer\Web\VentasMel
+14 verbose os Windows_NT 10.0.26100
+15 verbose node v26.13.1
+16 verbose npm  v11.20.0
+17 verbose exit 0
+18 info ok

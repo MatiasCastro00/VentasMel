@@ -22,6 +22,14 @@ for (const lines of [[], ['Documento cualquiera'], ...sancor.map(line => [line])
 assert.throws(() => parseQuoteLines([...sancor.slice(0, 2), 'Valor de plan sin importe']), /No se pudieron leer/);
 assert.equal(parseQuoteLines(['Omint', 'Cotización de Persona de prueba', 'Plan: 2500', 'Valor del plan (2 cápitas) $100.000,00']).provider, 'Omint');
 const omint = ['Omint', 'Plan: 2500', 'Valor del plan (2 cápitas) $500.000'];
+const scannedOmint = parseQuoteLines(['Omint', 'Provincia: AMBA', 'Plan: 4500_23 - 201602',
+  'Valor del plan (1 cápitas) $ 176.773', '(20%) Afiliación PyME (1 año) -$ 35.355',
+  'Subtotal con descuentos $ 141.418', 'IVA (10,5 %) $ 14.849',
+  'Ingresos Brutos (4 %) $ 5.657', 'TOTAL A PAGAR $ 161.924']);
+assert.equal(scannedOmint.plan, '4500_23 (AMBA)');
+assert.equal(scannedOmint.capitas, 1);
+assert.equal(scannedOmint.value, 197279);
+assert.deepEqual(scannedOmint.discounts, [35355]);
 const mixed = parseQuoteLines([...omint, '(20%) Afiliación PyME -$100.000',
   'Monto fijo · Promoción -$100.000,50', 'Subtotal con descuentos $299.999,50',
   'IVA (10,5 %) $31.500', 'TOTAL A PAGAR $331.499,50']);

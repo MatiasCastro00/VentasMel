@@ -37,18 +37,18 @@
   <script src="vendor/pdf-lib.min.js" defer></script>
   <script src="omint-logo-data.js" defer></script>
   <script src="omint-pdf.js?v=20261209a" defer></script>
-  <script src="omint-quote.js?v=20261209a" defer></script>
+  <script src="omint-quote.js?v=20261224a" defer></script>
   <script src="excel.js?v=20261113local" defer></script>
-  <script src="vendor/pdf.worker.classic.js" defer></script>
-  <script src="vendor/pdf.classic.js" defer></script>
-  <script src="quote.js?v=20261202c" defer></script>
+  <script src="vendor/pdf.worker.classic.js?v=20261224b" defer></script>
+  <script src="vendor/pdf.classic.js?v=20261224b" defer></script>
+  <script src="quote.js?v=20261224a" defer></script>
   <script src="sales-search.js?v=20261217" defer></script>
   <link rel="stylesheet" href="compartir.css?v=pdf-canvas-1">
   <script src="materiales-drive.js?v=coberturas-por-plan-2" defer></script>
   <script src="compartir.js?v=zonas-del-plan-3" defer></script>
   <link rel="stylesheet" href="cobertura.css">
   <script src="cobertura.js" defer></script>
-  <script src="app.js?v=alta-omint-1" defer></script>
+  <script src="app.js?v=20261224b" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -351,7 +351,7 @@
               </label>
             </div>
           </section>
-          <label class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos</label>
+          <label class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos (disponible sin aportes)</label>
           <label class="omint-iva-option"><input id="quote-include-iibb" type="checkbox"> Agregar Ingresos Brutos (4 %) sobre el importe con descuentos</label>
           <div id="quote-result" class="omint-result" aria-live="polite">Elegí provincia y plan para comenzar.</div><section class="quote-compare"><button id="pin-quote" type="button" class="button outline" disabled>Fijar plan para comparar</button><div id="quote-comparison" class="hidden" aria-live="polite"></div></section><div class="omint-pdf-actions"><label>Nombre del potencial asociado<input id="quote-client-name" type="text" placeholder="Nombre para la cotización"></label><button class="button outline" id="quote-load-sale" type="button" disabled>Cargar como venta</button><button class="button primary" id="quote-generate-pdf" type="button" disabled>Generar PDF</button></div></div></section>
         <section id="create-view" class="view hidden" aria-labelledby="create-title"><header class="chapter-heading">

@@ -38,7 +38,7 @@ function parseOmint(lines) {
     const normalized = plain(text);
     if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
     else if (normalized.startsWith('PROVINCIA:')) province = String(text).replace(/^\s*Provincia\s*:\s*/i, '').trim();
-    else if (normalized.startsWith('PLAN:')) result.plan = String(text).replace(/^\s*Plan\s*:\s*/i, '').split('·')[0].trim();
+    else if (normalized.startsWith('PLAN:')) result.plan = String(text).replace(/^\s*Plan\s*:\s*/i, '').split(/\s*[·]\s*|\s+-\s+/)[0].trim();
     else if (normalized.startsWith('VALOR DEL PLAN')) { result.value = amount(text); const match = normalized.match(/\((\d+) CAPITAS\)/); if (match) result.capitas = Number(match[1]); }
     else if (normalized.startsWith('SUBTOTAL CON DESCUENTOS')) subtotal = amount(text);
     else if (normalized.startsWith('IVA (')) iva = amount(text) ?? 0;
@@ -84,6 +84,41 @@ function parseQuoteLines(lines) {
   return result;
 }
 
+async function recognizeScannedPdf(pdfDocument) {
+  const base = new URL('vendor/ocr/', globalThis.document.baseURI).href;
+  if (!globalThis.Tesseract) {
+    await new Promise((resolve, reject) => {
+      const script = globalThis.document.createElement('script');
+      script.src = new URL('tesseract.min.js', base).href;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('No se pudo cargar el lector de imágenes. Comprobá la conexión y volvé a intentar.'));
+      globalThis.document.head.append(script);
+    });
+  }
+  const worker = await globalThis.Tesseract.createWorker('spa', 1, {
+    workerPath: new URL('worker.min.js', base).href,
+    corePath: base,
+    langPath: base.replace(/\/$/, ''),
+    cacheMethod: 'none'
+  });
+  const lines = [];
+  try {
+    for (let n = 1; n <= Math.min(pdfDocument.numPages, 10); n++) {
+      const page = await pdfDocument.getPage(n);
+      const viewport = page.getViewport({ scale: 2 });
+      if (viewport.width * viewport.height > 16000000) throw new Error('La página escaneada es demasiado grande para procesarla.');
+      const canvas = globalThis.document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      try {
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const { data } = await worker.recognize(canvas);
+        lines.push(...data.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean));
+      } finally { canvas.width = 0; canvas.height = 0; }
+    }
+  } finally { await worker.terminate(); }
+  return lines;
+}
+
 async function readQuotePdf(file) {
   if (!/\.pdf$/i.test(file.name) || file.size > 15 * 1024 * 1024) throw new Error('Elegí un PDF de hasta 15 MB.');
   const pdfjs = globalThis.pdfjsLib;
@@ -102,6 +137,13 @@ async function readQuotePdf(file) {
         groups.get(y).push(item);
       }
       for (const group of groups.values()) lines.push(group.sort((a, b) => a.transform[4] - b.transform[4]).map(item => item.str.trim()).join(' '));
+    }
+    if (!lines.length) {
+      if (!globalThis.document?.createElement) throw new Error('Este PDF necesita reconocimiento de texto en un navegador.');
+      const recognized = await recognizeScannedPdf(document);
+      const result = parseQuoteLines(recognized);
+      result.ocr = true;
+      return result;
     }
     return parseQuoteLines(lines);
   } finally { await loading.destroy(); }
