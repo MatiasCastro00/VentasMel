@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const XLSX = require('./vendor/xlsx.full.min.js');
-const {readOmintWorkbook} = require('./scripts/sync-omint.cjs');
+const {readOmintWorkbook,catalogMonth,archiveOmintCatalog} = require('./scripts/sync-omint.cjs');
 
 const regions = [
   ['AMBA', ['AMBA']],
@@ -52,4 +55,25 @@ for (const links of [false, true]) {
 }
 assert.throws(() => readOmintWorkbook(makeWorkbook({missing: true})), /Falta la hoja de precios de AMBA/);
 assert.throws(() => readOmintWorkbook(makeWorkbook({duplicate: true})), /Falta la hoja de precios de AMBA/);
+assert.equal(catalogMonth('Vigentes a Diciembre 2026'),'2026-12');
+assert.equal(catalogMonth('Vigentes a enero de 2027'),'2027-01');
+assert.equal(catalogMonth('Vigentes a Setiembre 2027'),'2027-09');
+assert.equal(catalogMonth('Vigentes a fecha sin verificar'),null);
+const directory=fs.mkdtempSync(path.join(os.tmpdir(),'omint-history-test-'));
+try {
+  const january={...readOmintWorkbook(makeWorkbook()),revision:'jan',filename:'Enero.xlsx'};
+  const december={...january,source:'Vigentes a Diciembre 2026',revision:'dec',filename:'Diciembre.xls'};
+  assert(archiveOmintCatalog(december,directory));
+  assert(archiveOmintCatalog(january,directory));
+  assert(archiveOmintCatalog({...january,revision:'jan-edited'},directory));
+  assert(!archiveOmintCatalog({error:'Drive no disponible'},directory));
+  assert(!archiveOmintCatalog({...january,source:'Vigentes a una fecha desconocida'},directory));
+  const index=JSON.parse(fs.readFileSync(path.join(directory,'index.json'),'utf8'));
+  assert.deepEqual(index.map(({month,revision})=>[month,revision]),[['2027-01','jan-edited'],['2026-12','dec']]);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'2026-12.json'),'utf8')).revision,'dec');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(directory,'2027-01.json'),'utf8')).revision,'jan-edited');
+} finally {
+  for(const file of ['2026-12.json','2027-01.json','index.json'])if(fs.existsSync(path.join(directory,file)))fs.unlinkSync(path.join(directory,file));
+  fs.rmdirSync(directory);
+}
 console.log('Verificadas las 23 provincias, las hojas compartidas, los XLS anteriores y los XLSX con enlaces rotos o ausentes.');

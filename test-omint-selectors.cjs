@@ -14,7 +14,7 @@ class Element {
   async fire(type) { await Promise.all((this.listeners[type] || []).map(fn => fn({target: this}))); }
   replaceChildren(...items) {
     this.children = items;
-    if (['quote-province','quote-category','quote-plan'].includes(this.id)) this.value = items[0]?.value || '';
+    if (['quote-month','quote-province','quote-category','quote-plan'].includes(this.id)) this.value = items[0]?.value || '';
   }
   get options() { return this.children; }
   append(...items) { this.children.push(...items); }
@@ -88,19 +88,26 @@ async function main() {
   document.createElement = tag => Object.assign(new Element(),{tag});
   window.setInterval = () => {};
   const sample = (price,revision) => ({...readOmintWorkbook(sampleWorkbook(price)),revision,filename:'Lista.xls'});
-  let catalog = JSON.parse(fs.readFileSync('omint-rates.json','utf8'));
+  const history = JSON.parse(fs.readFileSync('omint-history/index.json','utf8'));
+  const archives = Object.fromEntries(history.map(entry=>[entry.month,JSON.parse(fs.readFileSync(`omint-history/${entry.month}.json`,'utf8'))]));
+  let catalog = structuredClone(archives['2027-01']);
   assert(!catalog.error && catalog.provinces.length > 1);
   assert.deepEqual(listWorkbooks('<div class="flip-entries"><div class="flip-entry" id="entry-abc"><div class="flip-entry-title">Lista.xls</div></div></div>'),[{id:'abc',name:'Lista.xls'}]);
   assert.deepEqual(listWorkbooks('<div class="flip-entries"></div>'),[]);
   assert.throws(()=>listWorkbooks('<html></html>'));
-  let reads=0, loaded, fail=false;
+  let reads=0, loaded, fail=false, historyFail=false, wrongRevision=false;
   const context = {document,window,XLSX,Intl,console,URL,URLSearchParams,AbortSignal,
     Option: function(text,value) { this.text=text; this.value=value; },
     CustomEvent: function(type,options) { this.detail=options.detail; },
     fetch:async (url,options) => {
       assert.equal(options.cache,'no-store');
-      assert.equal(url,'omint-rates.json');
       assert.equal(options.headers,undefined);
+      if(url==='omint-history/index.json')return {ok:!historyFail,json:async()=>structuredClone(history)};
+      if(url.startsWith('omint-history/')){
+        const selected=archives[url.slice('omint-history/'.length,-'.json'.length)];
+        return {ok:Boolean(selected),json:async()=>({...structuredClone(selected),revision:wrongRevision?'wrong-revision':selected.revision})};
+      }
+      assert.equal(url,'omint-rates.json');
       reads++;
       return {ok:!fail,json:async()=>structuredClone(catalog)};
     }
@@ -112,6 +119,9 @@ async function main() {
   await document.fire('omint:open');
   assert(reads > 0);
   const p=get('quote-province'), c=get('quote-category'), plan=get('quote-plan');
+  const month=get('quote-month');
+  assert.equal(month.value,'');
+  assert.deepEqual(month.options.map(option=>option.value),['',...history.map(entry=>entry.month)]);
   assert(p.options.length>1 && c.disabled && plan.disabled);
   for (const province of p.options.slice(1)) {
     p.value=province.value; await p.fire('change');
@@ -222,6 +232,24 @@ async function main() {
   await get('quote-load-sale').fire('click'); assert.equal(loaded.base,321);
   fail=true; await document.fire('omint:open'); assert(get('quote-generate-pdf').disabled && get('quote-load-sale').disabled);
   fail=false; catalog={error:'La carpeta está vacía.'}; await document.fire('omint:open'); assert(p.disabled);
+  // The latest list can be unavailable while previous verified months remain usable.
+  month.value='2026-12'; await month.fire('change');
+  assert(!p.disabled && !month.disabled);
+  p.value='AMBA'; await p.fire('change'); c.value='201602'; await c.fire('change'); plan.value='2500_24'; await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  const december=archives['2026-12'];
+  assert.equal(loaded.priceMonth,'2026-12'); assert.equal(loaded.source,december.source);
+  assert.equal(loaded.base,december.groups[december.provinceGroup.AMBA].find(plan=>plan.name==='2500_24').rows[0].prices[1]);
+  await get('quote-generate-pdf').fire('click'); assert.equal(exported.source,december.source);
+  await get('pin-quote').fire('click');
+  month.value='2027-01'; await month.fire('change');
+  assert(get('quote-comparison').classList.contains('hidden'));
+  assert.equal(p.value,'AMBA'); assert.equal(c.value,'201602'); assert.equal(plan.value,'2500_24');
+  await get('quote-load-sale').fire('click'); assert.equal(loaded.priceMonth,'2027-01'); assert.equal(loaded.base,expected);
+  wrongRevision=true; await get('quote-sync').fire('click'); assert(get('quote-generate-pdf').disabled);
+  wrongRevision=false; month.value=''; await month.fire('change'); assert(p.disabled);
+  catalog=sample(999,'replacement'); historyFail=true; await document.fire('omint:open');
+  assert(!p.disabled && !get('quote-sync').classList.contains('hidden'));
   console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

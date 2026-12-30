@@ -33,15 +33,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! git diff --quiet -- omint-rates.json; then
+          git add -- omint-rates.json omint-history/
+          if ! git diff --cached --quiet -- omint-rates.json omint-history/; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add -- omint-rates.json
-            git commit -m 'Actualizar lista pública de Omint'
+            git commit -m 'Actualizar lista pública e historial de Omint'
             git push origin HEAD:main
           fi
           # Un push con GITHUB_TOKEN no inicia la publicación de Pages.
           # Reintentar también si una publicación anterior quedó pendiente.
-          if ! curl -fsSL --max-time 20 "https://matiascastro00.github.io/VentasMel/omint-rates.json?rev=$(git rev-parse HEAD)" | cmp -s omint-rates.json -; then
+          if ! curl -fsSL --max-time 20 "https://matiascastro00.github.io/VentasMel/omint-rates.json?rev=$(git rev-parse HEAD)" | cmp -s omint-rates.json - || ! curl -fsSL --max-time 20 "https://matiascastro00.github.io/VentasMel/omint-history/index.json?rev=$(git rev-parse HEAD)" | cmp -s omint-history/index.json -; then
             gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           fi

@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const path = require('node:path');
 const {createHash} = require('node:crypto');
 const XLSX = require('../vendor/xlsx.full.min.js');
 const OMINT_FOLDER_ID = '1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC';
@@ -141,7 +142,38 @@ async function readFolder() {
   return {...data,revision,filename:file.name};
 }
 
+function catalogMonth(source) {
+  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const match = String(source || '').trim().toLowerCase().match(/^vigentes?\s+a\s+(\w+)\s+(?:de\s+)?(20\d{2})$/);
+  if (!match) return null;
+  const month = months.indexOf(match[1] === 'setiembre' ? 'septiembre' : match[1]);
+  return month < 0 ? null : `${match[2]}-${String(month + 1).padStart(2,'0')}`;
+}
+
+function archiveOmintCatalog(catalog, directory = 'omint-history') {
+  const month = catalogMonth(catalog?.source);
+  if (!month || catalog.error || !catalog.revision || !catalog.filename || !catalog.provinces?.length ||
+      !catalog.groups || !catalog.provinceGroup || !catalog.provinces.every(province =>
+        catalog.groups[catalog.provinceGroup[province]]?.length)) return false;
+  fs.mkdirSync(directory, {recursive:true});
+  const indexPath = path.join(directory, 'index.json');
+  const previous = fs.existsSync(indexPath) ? JSON.parse(fs.readFileSync(indexPath,'utf8')) : [];
+  if (!Array.isArray(previous)) throw Error('El índice histórico de Omint es inválido.');
+  const entry = {month,source:catalog.source,revision:catalog.revision,filename:catalog.filename};
+  const index = [...previous.filter(item => item.month !== month),entry].sort((a,b) => b.month.localeCompare(a.month));
+  fs.writeFileSync(path.join(directory,month + '.json'),JSON.stringify(catalog) + '\n');
+  fs.writeFileSync(indexPath,JSON.stringify(index) + '\n');
+  return true;
+}
+
 async function sync() {
+  // Keep the previously published valid list, even if Drive fails or replaces it.
+  if (fs.existsSync('omint-rates.json')) {
+    let previous;
+    try { previous = JSON.parse(fs.readFileSync('omint-rates.json','utf8')); }
+    catch (error) { console.warn('No se pudo leer la lista anterior: ' + error.message); }
+    if (previous) archiveOmintCatalog(previous);
+  }
   let catalog;
   try {
     catalog = await readFolder();
@@ -150,8 +182,9 @@ async function sync() {
     catalog = {error:'No se pudo verificar la lista de Omint en Drive. Volvé a intentar después de la próxima sincronización.'};
     process.exitCode = 1;
   }
+  if (!catalog.error && !archiveOmintCatalog(catalog)) console.warn('No se pudo determinar el mes de vigencia para el historial.');
   fs.writeFileSync('omint-rates.json', JSON.stringify(catalog) + '\n');
 }
 
-module.exports = {readOmintWorkbook,listWorkbooks};
+module.exports = {readOmintWorkbook,listWorkbooks,catalogMonth,archiveOmintCatalog};
 if (require.main === module) sync().catch(error => {console.error(error); process.exitCode=1});

@@ -4,7 +4,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   let quote=null;
   let pinned=null;
   let rates=null, checking=false, pending=null;
-  const source=$('quote-source'), syncButton=$('quote-sync');
+  const source=$('quote-source'), syncButton=$('quote-sync'), priceMonth=$('quote-month');
   const contributionType=$('quote-contribution-type'), contributionValue=$('quote-contribution-value');
 
   const pinButton=$('pin-quote'),comparison=$('quote-comparison');
@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const money=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(value);
   function comparisonContext(){
     const values=root=>[...root.querySelectorAll('input,select')].map(field=>field.value);
-    return JSON.stringify([province.value,values(members),values(discounts),contributionType.value,contributionValue.value,$('quote-include-iva').checked,$('quote-include-iibb').checked]);
+    return JSON.stringify([priceMonth.value,province.value,values(members),values(discounts),contributionType.value,contributionValue.value,$('quote-include-iva').checked,$('quote-include-iibb').checked]);
   }
   function renderComparison(){
     pinButton.disabled=!quote;
@@ -59,13 +59,29 @@ document.addEventListener('DOMContentLoaded',()=>{
     pending=checkPrices().finally(()=>{pending=null});
     return pending;
   }
+  function showMonths(entries, selected){
+    const choices=entries.map(entry=>new Option(entry.source.replace(/^vigentes?\s+a\s+/i,''),entry.month));
+    if(selected && !entries.some(entry=>entry.month===selected))choices.push(new Option('Mes no disponible: '+selected,selected));
+    priceMonth.replaceChildren(new Option('Última lista disponible (automática)',''),...choices);
+    priceMonth.value=selected;
+  }
   async function checkPrices(){
+    const selectedMonth=priceMonth.value;
     checking=true;
     syncButton.disabled=true;
+    priceMonth.disabled=true;
     source.textContent='Cargando la lista de Omint…';
     calculate();
     try{
-      const next=await loadOmintRates(rates);
+      const [history,prices]=await Promise.allSettled([loadOmintMonths(),loadOmintRates(rates,selectedMonth)]);
+      if(history.status==='fulfilled')showMonths(history.value,selectedMonth);
+      if(prices.status==='rejected')throw prices.reason;
+      const next=prices.value;
+      if(selectedMonth){
+        if(history.status==='rejected')throw history.reason;
+        const entry=history.value.find(item=>item.month===selectedMonth);
+        if(!entry || entry.revision!==next.revision || entry.source!==next.source)throw Error('La lista del mes seleccionado no está disponible o está actualizándose. Reintentá la consulta.');
+      }
       if(next!==rates){
         clearPin();
         const previous=province.value;
@@ -74,8 +90,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         renderedProvince=null;
       }
       rates=next;
-      source.textContent='Omint Empresas · '+rates.source+' · '+rates.filename;
-      syncButton.classList.add('hidden');
+      source.textContent='Omint Empresas · '+(selectedMonth?'Lista mensual seleccionada · ':'')+rates.source+' · '+rates.filename;
+      if(history.status==='rejected')source.textContent+=' · No se pudieron consultar los meses guardados.';
+      syncButton.classList[history.status==='fulfilled'?'add':'remove']('hidden');
       return true;
     }catch(error){
       rates=null;
@@ -88,6 +105,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       checking=false;
       province.disabled=!rates;
       syncButton.disabled=false;
+      priceMonth.disabled=false;
       syncSelectors();
     }
   }
@@ -247,6 +265,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     result.append(breakdown);
     quote.source=rates.source;
+    quote.priceMonth=priceMonth.value;
     renderComparison();
   }
   async function generatePdf(selected=quote){if(!selected)return;try{await downloadOmintPdf(selected,$('quote-client-name').value)}catch(error){console.error(error);alert('No se pudo generar el PDF. Volvé a intentarlo.')}}
@@ -255,8 +274,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   const refreshVisible=()=>{if(!document.hidden && !$('quote-view').classList.contains('hidden'))refreshPrices()};
   document.addEventListener('visibilitychange',refreshVisible);
   window.addEventListener('pageshow',refreshVisible);
-  window.setInterval(()=>{if(rates)refreshVisible()},60000);
+  window.setInterval(refreshVisible,60000);
   syncButton.addEventListener('click',()=>refreshPrices());
+  priceMonth.addEventListener('change',()=>{clearPin();return refreshPrices()});
   for(const event of ['input','change']){province.addEventListener(event,syncSelectors);category.addEventListener(event,syncSelectors)}
   // El navegador puede restaurar valores sin emitir change al volver a la página.
   window.addEventListener('pageshow',syncSelectors);
