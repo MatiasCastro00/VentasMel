@@ -3,6 +3,35 @@ const {createHash} = require('node:crypto');
 const XLSX = require('../vendor/xlsx.full.min.js');
 const OMINT_FOLDER_ID = '1Nnc4TGRqTQEujVj1Np35vVWpOfd3XZHC';
 
+function provinceKey(value) {
+  const key = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/\./g, '').trim().replace(/\s+/g, ' ');
+  if (key === 'bs as' || key === 'buenos aires') return 'provincia de buenos aires';
+  if (key === 'stgo del estero') return 'santiago del estero';
+  return key;
+}
+
+function regionForProvince(book, cell, province) {
+  // The old XLS files and newer XLSX files may represent internal links differently.
+  const formulaTarget = cell?.f?.match(/^HYPERLINK\s*\(\s*"([^"]+)"/i)?.[1];
+  const target = cell?.l?.Target || formulaTarget || '';
+  const link = target.match(/^#?(?:'((?:[^']|'')+)'|([^!#]+))!\$?[A-Z]+\$?\d+$/i);
+  const linkedSheet = link && (link[1] || link[2]).replace(/''/g, "'");
+  if (linkedSheet && linkedSheet !== 'Provincias' && book.Sheets[linkedSheet]) return linkedSheet;
+
+  // A workbook can have broken or missing hyperlinks. Match the explicit region
+  // heading instead of assuming sheet order or reusing a prior month's mapping.
+  const wanted = provinceKey(province);
+  const candidates = book.SheetNames.filter(name => {
+    if (name === 'Provincias' || !book.Sheets[name]?.['!ref']) return false;
+    const rows = XLSX.utils.sheet_to_json(book.Sheets[name], {header: 1, range: 0});
+    const headingRows = rows.slice(0, 8);
+    return headingRows.some(row => String(row[0] || '').split(/\s*[-\u2013\u2014]\s*/)
+      .some(label => provinceKey(label) === wanted));
+  });
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
 function readOmintWorkbook(bytes) {
   const book = XLSX.read(bytes, {type: 'array'});
   const index = book.Sheets.Provincias;
@@ -16,8 +45,7 @@ function readOmintWorkbook(bytes) {
   for (let i = header + 1; i < rows.length; i++) {
     const province = String(rows[i][0] || '').trim();
     if (!province) continue;
-    const target = index['B' + (i + 1)]?.l?.Target || '';
-    const region = target.match(/^#(?:'([^']+)'|([^!]+))!/)?.slice(1).find(Boolean);
+    const region = regionForProvince(book, index['B' + (i + 1)], province);
     if (!region || !book.Sheets[region]) throw Error('Falta la hoja de precios de ' + province + '.');
     if (!groups[region]) groups[region] = readOmintRegion(book.Sheets[region]);
     provinces.push(province);
