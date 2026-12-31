@@ -71,6 +71,9 @@ async function verifyPdfDownload(quote) {
     const {readQuotePdf} = await import('./quote.mjs');
     const imported = await readQuotePdf({name: link.download, size: data.byteLength, arrayBuffer: async () => data});
     assert.equal(imported.name, 'María Pérez');
+    assert.equal(imported.provider,quote.provider||'Omint');
+    assert.equal(imported.capitas,quote.count);
+    assert.equal(imported.plan,`${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province})`);
     assert.deepEqual(imported.discounts, Array.from(quote.reductions, item => item.amount));
     // Los aportes cubren parte del pago, sin alterar la base de comisión.
     assert.equal(imported.value - imported.discounts.reduce((sum, value) => sum + value, 0), quote.total + quote.contribution);

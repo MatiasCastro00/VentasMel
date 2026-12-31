@@ -32,17 +32,22 @@ function parseAvalian(lines) {
 
 function parseOmint(lines,provider='Omint') {
   const result = { provider, name: '', plan: '', value: null, discounts: [], capitas: null };
-  let province = '', modality='', finalTotal = null, subtotal = null, iva = 0, iibb = 0, contribution=0;
+  let province = '', modality='', finalTotal = null, subtotal = null, iva = 0, iibb = 0, contribution=0, pendingTotal=false;
   for (const text of lines) {
     const normalized = plain(text);
-    if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
+    if (pendingTotal && /^\$/.test(normalized)) { finalTotal=amount(text); pendingTotal=false; }
+    else if (normalized.startsWith('TITULAR:')) result.name=String(text).replace(/^\s*Titular\s*:\s*/i,'').trim();
+    else if (provider!=='Omint' && normalized.startsWith('MODALIDAD:')) modality=String(text).replace(/^\s*Modalidad\s*:\s*/i,'').trim();
+    else if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
     else if (normalized.startsWith('PROVINCIA:')||normalized.startsWith('ZONA:')) province = String(text).replace(/^\s*(?:Provincia|Zona)\s*:\s*/i, '').trim();
-    else if (normalized.startsWith('PLAN:')) {const parts=String(text).replace(/^\s*Plan\s*:\s*/i, '').split(/\s*[·]\s*|\s+-\s+/);result.plan=parts[0].trim();if(provider!=='Omint')modality=parts[1]?.trim()||'';}
+    else if (provider==='Omint' && normalized.startsWith('CODIGO DE PLAN:')) result.plan=String(text).split(':').slice(1).join(':').split('·')[0].trim();
+    else if (provider==='DoctoRed' && normalized.startsWith('PLAN ')) result.plan=String(text).slice(5).trim();
+    else if (normalized.startsWith('PLAN:')) {const parts=String(text).replace(/^\s*Plan\s*:\s*/i, '').split(/\s*[·]\s*|\s+-\s+/);result.plan=parts[0].trim();if(provider!=='Omint'&&parts[1])modality=parts[1].trim();}
     else if (normalized.startsWith('VALOR DEL PLAN')) { result.value = amount(text); const match = normalized.match(/\((\d+) CAPITAS\)/); if (match) result.capitas = Number(match[1]); }
     else if (normalized.startsWith('SUBTOTAL CON DESCUENTOS')) subtotal = amount(text);
     else if (normalized.startsWith('IVA (')) iva = amount(text) ?? 0;
     else if (/^INGRESOS BRUTOS \(4\s*%\)\s*\$/.test(normalized)) iibb = amount(text) ?? 0;
-    else if (normalized.startsWith('TOTAL A PAGAR')) finalTotal = amount(text);
+    else if (normalized.startsWith('TOTAL A PAGAR')||normalized.startsWith('TOTAL MENSUAL A PAGAR')) { const value=amount(text); if(value===null)pendingTotal=true;else {finalTotal=value;pendingTotal=false;} }
     else if (normalized.startsWith('APORTES DE OBRA SOCIAL')) contribution=Math.abs(amount(text)??0);
     else if (normalized.startsWith('MONTO FIJO ·') || /\(\s*\d+(?:[.,]\d+)?%\s*\)/.test(text)) {
       const value = amount(text.slice(text.lastIndexOf('$')));
