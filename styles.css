@@ -269,3 +269,11 @@ body.dark .sidebar .brand-icon{background-image:url('branding/variantes/icono-os
 .promotion-suggestion span,.promotion-suggestion a{font-size:.8rem;color:inherit}
 .promotion-suggestion a{width:fit-content;text-decoration:underline}
 .promotion-add{flex:0 0 auto;min-width:38px;font-size:1.15rem;padding:5px 10px}
+
+/* Identidad de prepagas: símbolos nítidos, sin interferir con el selector nativo. */
+.prepaga-brand-icon{display:block;flex:0 0 34px;width:34px;height:34px;border-radius:8px;background-repeat:no-repeat;background-position:center;background-size:contain;overflow:hidden}
+.prepaga-brand-icon[data-prepaga-brand="omint"]{background-image:url('omint-logo.png');background-color:#fff}
+.prepaga-brand-icon[data-prepaga-brand="doctored"]{background-image:url('branding/prepagas/doctored-logo.png');background-size:265%;background-position:center 37%;background-color:#31056f}
+.prepaga-brand-icon[data-prepaga-brand="premedic"]{background-image:url('branding/prepagas/premedic-color.png');border-radius:50%}
+.quote-provider-control,.prepaga-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.quote-provider-control select{flex:1;min-width:0}

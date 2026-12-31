@@ -8,6 +8,8 @@ document.addEventListener('DOMContentLoaded',()=>{
   const contributionType=$('quote-contribution-type'), contributionValue=$('quote-contribution-value');
   const provider=$('quote-provider');
   if(!provider.value)provider.value='Omint';
+  const syncBrand=()=>$('quote-provider-icon')?.setAttribute('data-prepaga-brand',provider.value.toLowerCase());
+  syncBrand();
   const isOmint=()=>provider.value==='Omint';
   const allowDiscount=()=>isOmint()||(provider.value==='Premedic'&&category.value==='Directo');
 
@@ -328,6 +330,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   syncButton.addEventListener('click',()=>refreshPrices());
   priceMonth.addEventListener('change',()=>{clearPin();return refreshPrices()});
   provider.addEventListener('change',()=>{
+    syncBrand();
     rates=null;clearPin();priceMonth.value='';province.value='';category.value='';plan.value='';
     renderedProvince=null;renderedCategory=null;
     discounts.replaceChildren();contributionType.value='';contributionValue.value='';
@@ -337,6 +340,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   for(const event of ['input','change']){province.addEventListener(event,syncSelectors);category.addEventListener(event,syncSelectors)}
   // El navegador puede restaurar valores sin emitir change al volver a la página.
   window.addEventListener('pageshow',syncSelectors);
+  window.addEventListener('pageshow',syncBrand);
   category.addEventListener('focus',syncSelectors);plan.addEventListener('focus',syncSelectors);
   syncSelectors();
   function syncContribution(){

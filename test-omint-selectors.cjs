@@ -26,7 +26,7 @@ class Element {
       part===child.tag || (part.startsWith('.') && child.className?.split(' ').includes(part.slice(1)))
     ));
   }
-  before() {} setAttribute() {} focus() {}
+  before() {} setAttribute(name,value) {(this.attributes??={})[name]=value} focus() {}
 }
 
 function sampleWorkbook(price) {
@@ -48,7 +48,8 @@ async function verifyPdfDownload(quote) {
   let download;
   const link = {click() { download = fetch(this.href); }, remove() {}};
   const context = vm.createContext({
-    Blob, URL, setTimeout(fn, delay) { if (delay < 60000) return setTimeout(fn, delay); },
+    Blob, URL, ArrayBuffer, Uint8Array, console, setTimeout(fn, delay) { if (delay < 60000) return setTimeout(fn, delay); },
+    fetch: async path=>({ok:fs.existsSync(path),arrayBuffer:async()=>{const bytes=fs.readFileSync(path);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)}}),
     document: {createElement: () => link, body: {append() {}}}
   });
   for (const file of ['vendor/pdf-lib.min.js', 'omint-logo-data.js', 'omint-pdf.js']) {
@@ -61,6 +62,7 @@ async function verifyPdfDownload(quote) {
     assert.equal(link.download, `María Pérez ${quote.plan}.pdf`);
     const data = await response.arrayBuffer();
     const raw = Buffer.from(data).toString('latin1');
+    assert.match(raw,/\/Subtype\s*\/Image/,'La cotización debe incluir el logo de la prepaga');
     const trailer = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(raw);
     assert.ok(trailer);
     assert.equal(raw.slice(Number(trailer[1]), Number(trailer[1]) + 4), 'xref');
@@ -269,6 +271,7 @@ async function main() {
     {querySelector:selector=>selector==='select'?{value:'child'}:{value:'5'}}
   ];
   provider.value='DoctoRed';await provider.fire('change');
+  assert.equal(get('quote-provider-icon').attributes['data-prepaga-brand'],'doctored');
   assert.equal(p.value,'General'); assert.equal(c.value,''); assert(get('quote-load-sale').disabled);
   c.value='Directo';await c.fire('change');plan.value='1000';await plan.fire('change');
   await get('quote-load-sale').fire('click');
@@ -286,6 +289,7 @@ async function main() {
   plan.value='1000';await plan.fire('change');
   await get('quote-load-sale').fire('click');assert.equal(loaded.base,297281.18);
   provider.value='Premedic';await provider.fire('change');
+  assert.equal(get('quote-provider-icon').attributes['data-prepaga-brand'],'premedic');
   p.value='AMBA';await p.fire('change');c.value='Directo';await c.fire('change');plan.value='400';await plan.fire('change');
   await get('quote-load-sale').fire('click');
   assert.equal(loaded.provider,'Premedic');assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
@@ -299,6 +303,7 @@ async function main() {
   source.value='salary';await source.fire('change');amountInput.value='1000000';await amountInput.fire('input');
   await get('quote-load-sale').fire('click');assert.equal(loaded.contribution,76500);
   provider.value='Omint';await provider.fire('change');assert.equal(discounts.children.length,0);
+  assert.equal(get('quote-provider-icon').attributes['data-prepaga-brand'],'omint');
   console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

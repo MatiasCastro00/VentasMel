@@ -1,11 +1,27 @@
 async function downloadOmintPdf(quote, clientName) {
   const {PDFDocument, StandardFonts, rgb}=PDFLib;
   const doc=await PDFDocument.create(), font=await doc.embedFont(StandardFonts.Helvetica), bold=await doc.embedFont(StandardFonts.HelveticaBold);
-  const provider=quote.provider||'Omint', logo=provider==='Omint'?await doc.embedPng(OMINT_LOGO_DATA):null, blue=rgb(.15,.20,.46), muted=rgb(.35,.40,.50), line=rgb(.86,.89,.94);
+  const provider=quote.provider||'Omint', blue=rgb(.15,.20,.46), muted=rgb(.35,.40,.50), line=rgb(.86,.89,.94);
+  const brand={DoctoRed:{file:'doctored-logo.png',crop:[215,275,824,700],width:125},Premedic:{file:'premedic-logo.png',crop:[8,175,431,112],width:178}}[provider];
+  let logo=null;
+  if(provider==='Omint')logo=await doc.embedPng(OMINT_LOGO_DATA);
+  else if(brand){
+    try{const response=await fetch('branding/prepagas/'+brand.file);if(!response.ok)throw Error('Logo no disponible');logo=await doc.embedPng(await response.arrayBuffer())}catch(error){console.warn('No se pudo cargar el logo de '+provider,error)}
+  }
   const format=value=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',minimumFractionDigits:0,maximumFractionDigits:2}).format(value).replace(/\u00a0/g,' ');
   const name=clientName.trim()||'Potencial asociado', filename=`${name} ${quote.plan}`.replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim();
   doc.setTitle(filename);let page,y;
-  function nextPage(){page=doc.addPage([595.28,841.89]);y=790;if(logo){page.drawImage(logo,{x:43,y:742,width:110,height:110});y=725}else{text(provider,45,26,bold);y=765}page.drawLine({start:{x:45,y},end:{x:550,y},thickness:2,color:blue});y-=26}
+  function nextPage(){
+    page=doc.addPage([595.28,841.89]);y=790;
+    if(logo&&brand){
+      const [sx,sy,sw,sh]=brand.crop,scale=brand.width/sw,width=brand.width,height=sh*scale,x=45,top=818,bottom=top-height;
+      // Recortar los márgenes del original sólo al dibujarlo, sin alterar el archivo de marca.
+      page.pushOperators(PDFLib.pushGraphicsState(),PDFLib.rectangle(x,bottom,width,height),PDFLib.clip(),PDFLib.endPath());
+      page.drawImage(logo,{x:x-sx*scale,y:bottom-(logo.height-sy-sh)*scale,width:logo.width*scale,height:logo.height*scale});
+      page.pushOperators(PDFLib.popGraphicsState());y=bottom-14;
+    }else if(logo){page.drawImage(logo,{x:43,y:742,width:110,height:110});y=725}else{text(provider,45,26,bold);y=765}
+    page.drawLine({start:{x:45,y},end:{x:550,y},thickness:2,color:blue});y-=26;
+  }
   function ensure(height){if(y-height<55)nextPage()}
   function text(value,x,size=11,face=font,color=blue){page.drawText(String(value),{x,y,size,font:face,color})}
   function heading(value){ensure(34);y-=14;text(value,45,14,bold);y-=15}

@@ -629,7 +629,12 @@ function renderPrepagas(){
     const info=document.createElement('div');info.className='prepaga-info';const name=document.createElement('strong');name.textContent=sheet.title;const details=document.createElement('span');details.textContent=`${count} venta${count===1?'':'s'}`;info.append(name,details);
     const actions=document.createElement('div');actions.className='prepaga-actions';
     for(const action of ['edit','delete']){const button=document.createElement('button');button.type='button';button.className=`icon-button ${action==='delete'?'danger':''}`;button.setAttribute('aria-label',`${action==='edit'?'Modificar':'Eliminar'} ${sheet.title}`);button.title=`${action==='edit'?'Modificar':'Eliminar'} ${sheet.title}`;button.innerHTML=PREPAGA_ICONS[action];button.addEventListener('click',()=>action==='edit'?editPrepaga(sheet,row):deletePrepaga(sheet,count));actions.append(button)}
-    row.append(info,actions);list.append(row);
+    const brand=sheet.title.toLowerCase().replace(/\s/g,'').replace(/^doctorred$/,'doctored');
+    if(['doctored','premedic','omint'].includes(brand)){
+      const icon=document.createElement('span');icon.className='prepaga-brand-icon';icon.setAttribute('data-prepaga-brand',brand);icon.setAttribute('aria-hidden','true');
+      const identity=document.createElement('div');identity.className='prepaga-identity';identity.append(icon,info);row.append(identity,actions);
+    }else row.append(info,actions);
+    list.append(row);
   }
 }
 function editPrepaga(sheet,row){

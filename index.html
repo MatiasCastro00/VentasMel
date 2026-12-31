@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="branding/icono-principal.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="branding/icono-256.png">
   <link rel="stylesheet" href="vendor/flatpickr.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261230e">
+  <link rel="stylesheet" href="styles.css?v=20261230g">
   <link rel="stylesheet" href="cuaderno.css?v=20261217">
   <script>
     try {
@@ -36,10 +36,10 @@
   <script src="omint-data.js?v=20261230d" defer></script>
   <script src="vendor/pdf-lib.min.js" defer></script>
   <script src="omint-logo-data.js" defer></script>
-  <script src="omint-pdf.js?v=20261230d" defer></script>
+  <script src="omint-pdf.js?v=20261230g" defer></script>
   <script src="family-pricing.js?v=20261230d" defer></script>
   <script src="quote-promotions.js?v=20261230f" defer></script>
-  <script src="omint-quote.js?v=20261230f" defer></script>
+  <script src="omint-quote.js?v=20261230g" defer></script>
   <script src="excel.js?v=20261113local" defer></script>
   <script src="vendor/pdf.worker.classic.js?v=20261224b" defer></script>
   <script src="vendor/pdf.classic.js?v=20261224b" defer></script>
@@ -50,7 +50,7 @@
   <script src="compartir.js?v=zonas-del-plan-3" defer></script>
   <link rel="stylesheet" href="cobertura.css">
   <script src="cobertura.js" defer></script>
-  <script src="app.js?v=20261230e" defer></script>
+  <script src="app.js?v=20261230g" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -337,7 +337,7 @@
               <use class="piece-sheet" href="#art-sheet"></use>
               <use class="piece-pencil" href="#art-pencil"></use>
             </svg>
-          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><details id="quote-month-options" class="omint-month-options"><summary>Cambiar mes de precios</summary><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label></details><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option><option value="DoctoRed">DoctoRed</option><option value="Premedic">Premedic</option></select></label><label><span id="quote-region-label">Provincia</span><select id="quote-province"><option value="">Elegí una provincia</option></select></label><label><span id="quote-category-label">Tipo de plan</span><select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div id="quote-discounts-box" class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discount-suggestions" class="promotion-suggestions"></div><div id="quote-discounts" class="omint-members-list"></div></div>
+          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><details id="quote-month-options" class="omint-month-options"><summary>Cambiar mes de precios</summary><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label></details><div class="omint-fields"><label>Prepaga<span class="quote-provider-control"><span id="quote-provider-icon" class="prepaga-brand-icon" data-prepaga-brand="omint" aria-hidden="true"></span><select id="quote-provider"><option value="Omint">Omint</option><option value="DoctoRed">DoctoRed</option><option value="Premedic">Premedic</option></select></span></label><label><span id="quote-region-label">Provincia</span><select id="quote-province"><option value="">Elegí una provincia</option></select></label><label><span id="quote-category-label">Tipo de plan</span><select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div id="quote-discounts-box" class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discount-suggestions" class="promotion-suggestions"></div><div id="quote-discounts" class="omint-members-list"></div></div>
           <section id="quote-contribution-section" class="omint-members-box" aria-labelledby="contribution-title">
             <div class="omint-members-head"><h2 id="contribution-title">Aportes</h2></div>
             <div class="omint-fields">
