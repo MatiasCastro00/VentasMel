@@ -274,7 +274,16 @@ async function main() {
   await get('quote-load-sale').fire('click');
   assert.equal(loaded.provider,'DoctoRed');assert.equal(loaded.base,328495.69);assert.equal(loaded.total,328495.69);assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
   await verifyPdfDownload(loaded);
+  assert(plan.options.some(option=>option.value==='500 Plus'));
+  plan.value='500 Plus';await plan.fire('change');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.base,347668.56);assert.equal(loaded.total,347668.56);assert.equal(loaded.iva,0);assert.equal(loaded.reductions.length,0);
+  await verifyPdfDownload(loaded);
+  c.value='Monotributo';await c.fire('change');plan.value='500 Plus';await plan.fire('change');
+  await get('quote-load-sale').fire('click');assert.equal(loaded.base,361827.01);assert.equal(loaded.total,361827.01);assert.equal(loaded.contribution,0);assert.equal(loaded.iva,0);
+  await verifyPdfDownload(loaded);
   c.value='Desregulado';await c.fire('change');
+  assert(!plan.options.some(option=>option.value==='500 Plus'));
+  plan.value='1000';await plan.fire('change');
   await get('quote-load-sale').fire('click');assert.equal(loaded.base,297281.18);
   provider.value='Premedic';await provider.fire('change');
   p.value='AMBA';await p.fire('change');c.value='Directo';await c.fire('change');plan.value='400';await plan.fire('change');

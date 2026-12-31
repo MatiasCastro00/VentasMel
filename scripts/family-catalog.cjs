@@ -38,20 +38,29 @@ function parsePremedic(text, mode, region, month){
 }
 
 // The PDF's custom embedded font encodes the numbers as these glyphs.
-// Only accept complete 1000/2000/3000 tables and verify BOTH modalities.
+// Verify the comparable 1000/2000/3000 tables in both modalities; the 500
+// Plus has its own particular and monotributo tables (not desregulated).
 function parseDoctoRed(text,month){
   const glyphs='ʗʡʟʣʤʥʦʧʨʩʪʫʬ',decoded='$.,0123456789';
-  text=String(text).replace(/[ʗʡʟʣʤʥʦʧʨʩʪʫʬ]/g,c=>decoded[glyphs.indexOf(c)]).replaceAll('ʠ','-');
+  text=String(text).replace(/[ʗʡʟʣʤʥʦʧʨʩʪʫʬ]/g,c=>decoded[glyphs.indexOf(c)]).replaceAll('ʠ','-')
+    .replaceAll('˃ʿˈˆ','PLUS').replaceAll('˃ʿʴˁ','PLAN').replaceAll('ˀ˂ˁ˂ˇ˅ʼʵˈˇ˂','MONOTRIBUTO').replaceAll('\u0003',' ');
   if(!normalize(text).includes('VIGENCIA '+MONTHS[Number(month.slice(5))-1]+' '+month.slice(0,4)))throw Error('Vigencia DoctoRed no comprobada.');
   const parts=text.split(/LISTA PARTICULARES\s*\(CON IVA\)|LISTA DESREGULADOS\s*\(SIN IVA\)/i);
   if(parts.length!==3)throw Error('No se pudieron distinguir las modalidades DoctoRed.');
   const keys=['individual','individual1','individual2','couple','couple1','couple2','childExtra','adherent'];
   const bands=[[18,25],[26,35],[36,45],[46,55],[56,60]],plans=[];
+  const amounts=line=>[...line.matchAll(/\$\s*([\d.]+),(\d{2})/g)].map(m=>Number(m[1].replaceAll('.',''))*100+Number(m[2]));
+  const valid500=(block,n)=>block.length===8&&block.every(row=>row.length===n&&row.every(v=>Number.isSafeInteger(v)&&v>0))&&
+    block[0].every((v,j)=>v===block[7][j])&&new Set(block[6]).size>1&&
+    block[0].every((v,j)=>j===0||v>block[0][j-1])&&
+    block[1].every((v,j)=>v>block[0][j]&&block[2][j]>v)&&
+    block[4].every((v,j)=>v>block[3][j]&&block[5][j]>v);
+  const to500=(block,category,ageBands)=>({family:'DoctoRed',name:'500 Plus',category,bands:ageBands,prices:Object.fromEntries(keys.map((k,j)=>[k,block[j]])),taxIncluded:category==='Directo'});
   for(const [index,category] of [[1,'Directo'],[2,'Desregulado']]){
     const section=parts[index].split(/LISTA DOCTORED\s+VIGENCIA[\s\S]*?(?=MONOTRIBUTO|ˀ˂ˁ˂ˇ˅ʼʵˈˇ˂)/i)[0];
     const headings=[...section.matchAll(/PLAN\s+(1000|2000|3000)\s+18-25/g)].map(m=>m[1]);
     if(headings.join(',')!=='1000,2000,3000')throw Error('Encabezados DoctoRed inconsistentes.');
-    const rows=section.split(/\r?\n/).map(line=>[...line.matchAll(/\$\s*([\d.]+),(\d{2})/g)].map(m=>Number(m[1].replaceAll('.',''))*100+Number(m[2])));
+    const rows=section.split(/\r?\n/).map(amounts);
     const tables=[];
     for(let i=0;i+7<rows.length;i++){
       const block=rows.slice(i,i+8);
@@ -64,10 +73,35 @@ function parseDoctoRed(text,month){
     }
     if(tables.length!==3||tables.some((block,i)=>i&&block[0][0]<=tables[i-1][0][0]))throw Error('Tablas DoctoRed incompletas o ambiguas.');
     tables.forEach((block,i)=>plans.push({family:'DoctoRed',name:headings[i],category,bands,prices:Object.fromEntries(keys.map((k,j)=>[k,block[j]])),taxIncluded:category==='Directo'}));
+    if(category==='Directo'){
+      if(!/500\s*PLUS/i.test(section))throw Error('Falta el encabezado del plan 500 Plus particular.');
+      const candidates=[];
+      for(let i=0;i+7<rows.length;i++)for(const n of [4,5]){
+        const block=rows.slice(i,i+8);if(valid500(block,n))candidates.push(block);
+      }
+      // Some PDFs duplicate a cropped four-column version. Choose the unique
+      // complete table, never infer a missing fifth price from another mode.
+      const widest=Math.max(...candidates.map(block=>block[0].length));
+      const unique=[...new Map(candidates.filter(block=>block[0].length===widest).map(block=>[JSON.stringify(block),block])).values()];
+      if(unique.length!==1)throw Error('No se pudo comprobar el 500 Plus particular.');
+      const block=unique[0];
+      if(widest===4&&!/500\s*PLUS\s+18-25\s+(?:25|26)-35\s+36-45\s+46-55\s*(?:\r?\n|$)/i.test(section))throw Error('El 500 Plus particular tiene columnas incompletas.');
+      plans.push(to500(block,category,bands.slice(0,block[0].length)));
+    }
   }
-  for(const direct of plans.filter(p=>p.taxIncluded)){
+  for(const direct of plans.filter(p=>p.taxIncluded&&p.name!=='500 Plus')){
     const other=plans.find(p=>p.name===direct.name&&!p.taxIncluded);
     for(const key of keys)for(let i=0;i<5;i++)if(Math.abs(direct.prices[key][i]-other.prices[key][i]*1.105)>3)throw Error('No coincide el IVA de DoctoRed '+direct.name+'.');
+  }
+  // The monotributo list is separate, with seven age columns and no IVA.
+  const mono=text.indexOf('MONOTRIBUTO');
+  if(mono>=0){
+    const section=text.slice(mono);
+    const header=/PLAN\s+500\s*PLUS\s+18-25\s+(?:25|26)-35\s+36-45\s+46-55\s+56-60\s+61-69\s+70-79/i.exec(section);
+    if(!header)throw Error('No se pudo comprobar el encabezado monotributo 500 Plus.');
+    const rows=section.slice(header.index+header[0].length).split(/\r?\n/).filter(line=>line.trim()).slice(0,8).map(amounts);
+    if(!valid500(rows,7))throw Error('No se pudo comprobar el 500 Plus monotributo.');
+    plans.push(to500(rows,'Monotributo',[...bands,[61,69],[70,79]]));
   }
   return plans;
 }

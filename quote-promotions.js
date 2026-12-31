@@ -12,6 +12,10 @@ const QuotePromotions=(()=>{
   function suggestions(provider,mode,plan,age){
     if(provider==='Omint')return [{id:'pyme',label:'20% · Afiliación PyME',detail:'12 meses · confirmar elegibilidad',percent:20,source:sources.omint}];
     if(provider==='DoctoRed'){
+      if(plan==='500 Plus'){
+        const percent=Number.isInteger(age)&&age>=18&&age<=55?(age<=25?25:age<=35?20:age<=45?15:0):null;
+        return [{label:percent===null?'Promoción 500 Plus por edad':percent===0?'Sin descuento promocional (46–55 años)':`${percent}% · 12 meses`,detail:percent===null?'La grilla promocional informa descuentos de 18 a 55 años. No se agrega ninguna quita al valor de la nómina.':'Ya incluido en el precio publicado; no se vuelve a restar.',source:sources.doctor}];
+      }
       if(!['1000','2000','3000'].includes(plan))return [{label:'Promoción por edad',detail:'Ya incluida en la nómina. Elegí un plan y completá las edades.',source:sources.doctor}];
       const band=Number.isInteger(age)&&age>=18&&age<=60?(age<=35?[50,25]:age<=45?[40,20]:age<=55?[30,15]:[10,5]):null;
       return [{label:band?`${band[0]}% primer semestre · ${band[1]}% segundo semestre`:'Descuento por tramo de edad (12 meses)',detail:'Ya incluido en el precio publicado; no se vuelve a restar.',source:sources.doctor}];

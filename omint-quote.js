@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       }
       rates=next;
       source.textContent=(isOmint()?'Omint Empresas':selectedProvider)+' · '+(selectedMonth?'Lista mensual seleccionada · ':'')+rates.source+(isOmint()?' · '+rates.filename:'');
-      if(selectedProvider==='DoctoRed')source.textContent+=' · Planes 1000, 2000 y 3000 verificados. 500 Plus pendiente de verificación.';
+      if(selectedProvider==='DoctoRed')source.textContent+=' · 500 Plus disponible en las modalidades publicadas por DoctoRed.';
       if(rates.syncWarning)source.textContent+=' · '+rates.syncWarning;
       if(history.status==='rejected')source.textContent+=' · No se pudieron consultar los meses guardados.';
       syncButton.classList[history.status==='fulfilled'?'add':'remove']('hidden');
@@ -157,7 +157,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const provinceChanged=renderedProvince!==province.value;
     if(provinceChanged){
       const previous=category.value,categories=[...new Set(selectedPlans().map(item=>item.category))];
-      options(category,categories.length?(isOmint()?'Elegí un tipo':'Elegí Directo o Desregulado'):'No hay tipos disponibles',categories);
+      options(category,categories.length?(isOmint()?'Elegí un tipo':'Elegí una modalidad'):'No hay tipos disponibles',categories);
       if(categories.includes(previous))category.value=previous;
       renderedProvince=province.value;
     }
