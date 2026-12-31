@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="branding/icono-principal.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="branding/icono-256.png">
   <link rel="stylesheet" href="vendor/flatpickr.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261230c">
+  <link rel="stylesheet" href="styles.css?v=20261230d">
   <link rel="stylesheet" href="cuaderno.css?v=20261217">
   <script>
     try {
@@ -335,7 +335,7 @@
               <use class="piece-sheet" href="#art-sheet"></use>
               <use class="piece-pencil" href="#art-pencil"></use>
             </svg>
-          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option></select></label><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label><label>Provincia<select id="quote-province"><option value="">Elegí una provincia</option></select></label><label>Tipo de plan<select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label class="omint-plan-field">Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discounts" class="omint-members-list"></div></div>
+          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><details id="quote-month-options" class="omint-month-options"><summary>Cambiar mes de precios</summary><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label></details><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option></select></label><label>Provincia<select id="quote-province"><option value="">Elegí una provincia</option></select></label><label>Tipo de plan<select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discounts" class="omint-members-list"></div></div>
           <section class="omint-members-box" aria-labelledby="contribution-title">
             <div class="omint-members-head"><h2 id="contribution-title">Aportes</h2></div>
             <div class="omint-fields">

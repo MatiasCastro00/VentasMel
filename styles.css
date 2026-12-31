@@ -255,4 +255,8 @@ body.dark .sidebar .brand-icon{background-image:url('branding/variantes/icono-os
 .seller-card dt{color:var(--muted);font-size:.85rem}
 .seller-card dd{margin:4px 0 0;font-size:1.15rem;font-weight:700}
 
-.omint-fields .omint-plan-field{grid-column:1/-1}
+.omint-month-options{margin:0 0 16px}
+.omint-month-options summary{width:fit-content;cursor:pointer;color:var(--muted);font-size:12px;font-weight:600;line-height:24px}
+.omint-month-options summary:hover,.omint-month-options summary:focus-visible{color:var(--ink);text-decoration:underline}
+.omint-month-options label{display:grid;gap:7px;width:min(100%,340px);font-size:13px;margin:6px 0 0}
+.omint-month-options select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--ink);font:inherit}
