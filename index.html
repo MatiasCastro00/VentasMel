@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="branding/icono-principal.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="branding/icono-256.png">
   <link rel="stylesheet" href="vendor/flatpickr.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261230d">
+  <link rel="stylesheet" href="styles.css?v=20261230e">
   <link rel="stylesheet" href="cuaderno.css?v=20261217">
   <script>
     try {
@@ -33,22 +33,24 @@
   <script src="vendor/xlsx.full.min.js" defer></script>
   <script src="vendor/jszip.min.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async></script>
-  <script src="omint-data.js?v=20261230c" defer></script>
+  <script src="omint-data.js?v=20261230d" defer></script>
   <script src="vendor/pdf-lib.min.js" defer></script>
   <script src="omint-logo-data.js" defer></script>
-  <script src="omint-pdf.js?v=20261209a" defer></script>
-  <script src="omint-quote.js?v=20261230c" defer></script>
+  <script src="omint-pdf.js?v=20261230d" defer></script>
+  <script src="family-pricing.js?v=20261230d" defer></script>
+  <script src="quote-promotions.js?v=20261230e" defer></script>
+  <script src="omint-quote.js?v=20261230e" defer></script>
   <script src="excel.js?v=20261113local" defer></script>
   <script src="vendor/pdf.worker.classic.js?v=20261224b" defer></script>
   <script src="vendor/pdf.classic.js?v=20261224b" defer></script>
-  <script src="quote.js?v=20261224a" defer></script>
+  <script src="quote.js?v=20261230d" defer></script>
   <script src="sales-search.js?v=20261217" defer></script>
   <link rel="stylesheet" href="compartir.css?v=pdf-canvas-1">
   <script src="materiales-drive.js?v=coberturas-por-plan-2" defer></script>
   <script src="compartir.js?v=zonas-del-plan-3" defer></script>
   <link rel="stylesheet" href="cobertura.css">
   <script src="cobertura.js" defer></script>
-  <script src="app.js?v=20261224b" defer></script>
+  <script src="app.js?v=20261230e" defer></script>
 </head>
 <body class="choosing-source">
   <script>try { document.body.classList.toggle('dark',localStorage.getItem('ventas-theme')==='dark') } catch (_) {}</script>
@@ -241,12 +243,12 @@
         </section>
 
         <section id="add-view" class="view hidden" aria-labelledby="add-title"><header class="chapter-heading">
-            <div class="chapter-copy"><h1 id="add-title">Cargar una venta<span class="accent">.</span></h1><p class="lead" id="add-lead">Completá los datos o subí una cotización de Sancor o Avalian para rellenar nombre, plan, valor y bonificaciones.</p></div>
+            <div class="chapter-copy"><h1 id="add-title">Cargar una venta<span class="accent">.</span></h1><p class="lead" id="add-lead">Completá los datos o subí una cotización compatible para rellenar nombre, plan, valor y bonificaciones.</p></div>
             <svg class="chapter-art art-entry" viewBox="0 0 144 94" aria-hidden="true" focusable="false">
               <use class="piece-sheet" href="#art-sheet"></use>
               <use class="piece-pencil" href="#art-pencil"></use>
             </svg>
-          </header><p class="hidden" id="sale-seller-row">Vendedor <strong id="sale-seller"></strong></p><div class="panel form-panel"><form id="sale-form"><div class="quote-import"><label for="quote-file">Cotización en PDF <em>opcional</em></label><input id="quote-file" type="file" accept=".pdf,application/pdf"><p id="quote-status" role="status">El PDF se lee en este navegador. Revisá los datos antes de guardar.</p></div><button id="create-import-provider" class="button outline hidden" type="button"></button><div class="form-grid"><label>Prepaga<select name="prepaga" id="sale-sheet" required></select></label><label>Forma de ingreso<input name="ingreso" type="text" list="ingresos" placeholder="Ej. Recibo de sueldo" required><datalist id="ingresos"><option value="Recibo de sueldo"><option value="Monotributo"><option value="Particular"></datalist></label><label>Fecha de alta<input name="fecha" type="date" required><small class="alta-hint">Si no es Particular, se propone el 1 del mes siguiente.</small></label><label>Cápitas<input name="capitas" type="number" min="1" step="1" value="1" required></label><label class="wide">Nombre del cliente<input name="nombre" type="text" placeholder="Nombre y apellido" maxlength="160" required></label><label>DNI<input name="dni" type="text" inputmode="numeric" maxlength="11" placeholder="Solo números" required></label><label>Teléfono<input name="telefono" type="tel" autocomplete="tel" maxlength="30" placeholder="Ej. 11 1234 5678"></label><label>Plan<input name="plan" type="text" placeholder="Ej. Sancor 1500 B" required></label><label>Valor del plan<input name="valor" id="sale-value" type="text" inputmode="decimal" placeholder="Ej. 477.065" required></label><label>Multiplicador de ganancia (%)<input name="multiplicador" id="sale-multiplier" type="number" min="0" step="0.01" value="200" required></label></div><div class="discount-section"><div class="discount-heading"><div><h2>Bonificaciones</h2><p>Podés agregar más de una. En Sancor se toman las de grupo de afinidad; en Avalian, todas las líneas de bonificación del precio.</p></div><button id="add-discount" class="button outline" type="button">＋ Agregar bonificación</button></div><div id="discount-list"></div></div><div class="gain-preview"><span>Ganancia calculada</span><strong id="calculated-gain">—</strong><small>(Valor del plan − bonificaciones) × multiplicador</small></div><div class="form-foot"><p>El DNI no aparece en la cotización y debe ingresarse manualmente.</p><div class="form-actions"><button class="button outline hidden" id="cancel-edit" type="button">Cancelar edición</button><button class="button primary" id="save-sale" type="submit">Guardar venta <span>→</span></button><button class="button outline" id="save-another" type="submit">Guardar y cargar otra</button></div></div></form></div></section>
+          </header><p class="hidden" id="sale-seller-row">Vendedor <strong id="sale-seller"></strong></p><div class="panel form-panel"><form id="sale-form"><div class="quote-import"><label for="quote-file">Cotización en PDF <em>opcional</em></label><input id="quote-file" type="file" accept=".pdf,application/pdf"><p id="quote-status" role="status">El PDF se lee en este navegador. Revisá los datos antes de guardar.</p></div><button id="create-import-provider" class="button outline hidden" type="button"></button><div class="form-grid"><label>Prepaga<select name="prepaga" id="sale-sheet" required></select></label><label>Forma de ingreso<input name="ingreso" type="text" list="ingresos" placeholder="Ej. Recibo de sueldo" required><datalist id="ingresos"><option value="Recibo de sueldo"><option value="Monotributo"><option value="Particular"></datalist></label><label>Fecha de alta<input name="fecha" type="date" required><small class="alta-hint">Si no es Particular, se propone el 1 del mes siguiente.</small></label><label>Cápitas<input name="capitas" type="number" min="1" step="1" value="1" required></label><label class="wide">Nombre del cliente<input name="nombre" type="text" placeholder="Nombre y apellido" maxlength="160" required></label><label>DNI<input name="dni" type="text" inputmode="numeric" maxlength="11" placeholder="Solo números" required></label><label>Teléfono<input name="telefono" type="tel" autocomplete="tel" maxlength="30" placeholder="Ej. 11 1234 5678"></label><label>Plan<input name="plan" type="text" placeholder="Ej. Sancor 1500 B" required></label><label>Valor del plan<input name="valor" id="sale-value" type="text" inputmode="decimal" placeholder="Ej. 477.065" required></label><label>Multiplicador de ganancia (%)<input name="multiplicador" id="sale-multiplier" type="number" min="0" step="0.01" value="200" required></label></div><div class="discount-section"><div class="discount-heading"><div><h2>Bonificaciones</h2><p>Podés agregar más de una. En Sancor se toman las de grupo de afinidad; en Avalian, todas las líneas de bonificación del precio.</p></div><button id="add-discount" class="button outline" type="button">＋ Agregar bonificación</button></div><div id="sale-promotion-reference" class="promotion-suggestions hidden"></div><div id="discount-list"></div></div><div class="gain-preview"><span>Ganancia calculada</span><strong id="calculated-gain">—</strong><small>(Valor del plan − bonificaciones) × multiplicador</small></div><div class="form-foot"><p>El DNI no aparece en la cotización y debe ingresarse manualmente.</p><div class="form-actions"><button class="button outline hidden" id="cancel-edit" type="button">Cancelar edición</button><button class="button primary" id="save-sale" type="submit">Guardar venta <span>→</span></button><button class="button outline" id="save-another" type="submit">Guardar y cargar otra</button></div></div></form></div></section>
 
         <section id="search-view" class="view hidden" aria-labelledby="search-title"><header class="chapter-heading">
             <div class="chapter-copy"><h1 id="search-title">Buscar ventas<span class="accent">.</span></h1><p class="lead">Combiná filtros para encontrar las ventas que necesitás.</p></div>
@@ -335,8 +337,8 @@
               <use class="piece-sheet" href="#art-sheet"></use>
               <use class="piece-pencil" href="#art-pencil"></use>
             </svg>
-          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><details id="quote-month-options" class="omint-month-options"><summary>Cambiar mes de precios</summary><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label></details><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option></select></label><label>Provincia<select id="quote-province"><option value="">Elegí una provincia</option></select></label><label>Tipo de plan<select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discounts" class="omint-members-list"></div></div>
-          <section class="omint-members-box" aria-labelledby="contribution-title">
+          </header><div class="panel omint-quote"><p id="quote-source" class="muted" role="status"></p><button id="quote-sync" class="button outline hidden" type="button">Reintentar consulta</button><details id="quote-month-options" class="omint-month-options"><summary>Cambiar mes de precios</summary><label>Mes de precios<select id="quote-month"><option value="">&Uacute;ltima lista disponible (autom&aacute;tica)</option></select></label></details><div class="omint-fields"><label>Prepaga<select id="quote-provider"><option value="Omint">Omint</option><option value="DoctoRed">DoctoRed</option><option value="Premedic">Premedic</option></select></label><label><span id="quote-region-label">Provincia</span><select id="quote-province"><option value="">Elegí una provincia</option></select></label><label><span id="quote-category-label">Tipo de plan</span><select id="quote-category" disabled><option value="">Elegí un tipo</option></select></label><label>Plan<select id="quote-plan" disabled><option value="">Elegí un plan</option></select></label></div><div class="omint-members-box"><div class="omint-members-head"><h2>Integrantes</h2><button class="button outline" id="quote-add-member" type="button">＋ Agregar integrante</button></div><div id="quote-members" class="omint-members-list"></div></div><div id="quote-discounts-box" class="omint-members-box omint-discounts-box"><div class="omint-members-head"><h2>Descuentos</h2><button class="button outline" id="quote-add-discount" type="button">＋ Agregar descuento</button></div><div id="quote-discount-suggestions" class="promotion-suggestions"></div><div id="quote-discounts" class="omint-members-list"></div></div>
+          <section id="quote-contribution-section" class="omint-members-box" aria-labelledby="contribution-title">
             <div class="omint-members-head"><h2 id="contribution-title">Aportes</h2></div>
             <div class="omint-fields">
               <label>Calcular según
@@ -351,8 +353,8 @@
               </label>
             </div>
           </section>
-          <label class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos (disponible sin aportes)</label>
-          <label class="omint-iva-option"><input id="quote-include-iibb" type="checkbox"> Agregar Ingresos Brutos (4 %) sobre el importe con descuentos</label>
+          <label id="quote-iva-label" class="omint-iva-option"><input id="quote-include-iva" type="checkbox"> Agregar IVA (10,5 %) sobre el importe con descuentos (disponible sin aportes)</label>
+          <label id="quote-iibb-label" class="omint-iva-option"><input id="quote-include-iibb" type="checkbox"> Agregar Ingresos Brutos (4 %) sobre el importe con descuentos</label>
           <div id="quote-result" class="omint-result" aria-live="polite">Elegí provincia y plan para comenzar.</div><section class="quote-compare"><button id="pin-quote" type="button" class="button outline" disabled>Fijar plan para comparar</button><div id="quote-comparison" class="hidden" aria-live="polite"></div></section><div class="omint-pdf-actions"><label>Nombre del potencial asociado<input id="quote-client-name" type="text" placeholder="Nombre para la cotización"></label><button class="button outline" id="quote-load-sale" type="button" disabled>Cargar como venta</button><button class="button primary" id="quote-generate-pdf" type="button" disabled>Generar PDF</button></div></div></section>
         <section id="create-view" class="view hidden" aria-labelledby="create-title"><header class="chapter-heading">
             <div class="chapter-copy"><h1 id="create-title">Modificar prepagas<span class="accent">.</span></h1><p id="prepaga-seller" class="hidden"></p><p class="lead">Consultá cuántas ventas tiene cada prepaga y administrá sus pestañas.</p></div>

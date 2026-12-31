@@ -102,6 +102,7 @@ async function main() {
     fetch:async (url,options) => {
       assert.equal(options.cache,'no-store');
       assert.equal(options.headers,undefined);
+      if(url.startsWith('family-rates/'))return {ok:fs.existsSync(url),json:async()=>JSON.parse(fs.readFileSync(url,'utf8'))};
       if(url==='omint-history/index.json')return {ok:!historyFail,json:async()=>structuredClone(history)};
       if(url.startsWith('omint-history/')){
         const selected=archives[url.slice('omint-history/'.length,-'.json'.length)];
@@ -114,7 +115,7 @@ async function main() {
   };
   document.dispatchEvent = event => { loaded = event.detail.quote; };
   vm.createContext(context);
-  for (const file of ['omint-data.js','omint-quote.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
+  for (const file of ['omint-data.js','family-pricing.js','quote-promotions.js','omint-quote.js']) vm.runInContext(fs.readFileSync(file,'utf8'),context);
   await document.fire('DOMContentLoaded');
   await document.fire('omint:open');
   assert(reads > 0);
@@ -141,6 +142,17 @@ async function main() {
   c.value='201602'; await c.fire('change'); plan.value='2500_24';
   get('quote-members').querySelectorAll=()=>[{querySelector:selector=>selector==='select'?{value:'adult'}:{value:'30'}}];
   const discounts=get('quote-discounts');
+  await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  assert.equal(loaded.base,loaded.subtotal);
+  assert.equal(loaded.reductions.length,0);
+  const promotion=get('quote-discount-suggestions');
+  assert.equal(promotion.children[0].children[1].textContent,'+');
+  const addPromo=promotion.children[0].children[1];
+  await addPromo.fire('click');
+  await addPromo.fire('click');
+  assert.equal(discounts.children.length,1);
+  assert.equal(promotion.children[0].children[1].disabled,true);
   const pyme=discounts.children[0];
   await plan.fire('change');
   await get('quote-load-sale').fire('click');
@@ -250,6 +262,34 @@ async function main() {
   wrongRevision=false; month.value=''; await month.fire('change'); assert(p.disabled);
   catalog=sample(999,'replacement'); historyFail=true; await document.fire('omint:open');
   assert(!p.disabled && !get('quote-sync').classList.contains('hidden'));
+  const provider=get('quote-provider');
+  get('quote-members').querySelectorAll=()=>[
+    {querySelector:selector=>selector==='select'?{value:'adult'}:{value:'30'}},
+    {querySelector:selector=>selector==='select'?{value:'adult'}:{value:'44'}},
+    {querySelector:selector=>selector==='select'?{value:'child'}:{value:'5'}}
+  ];
+  provider.value='DoctoRed';await provider.fire('change');
+  assert.equal(p.value,'General'); assert.equal(c.value,''); assert(get('quote-load-sale').disabled);
+  c.value='Directo';await c.fire('change');plan.value='1000';await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  assert.equal(loaded.provider,'DoctoRed');assert.equal(loaded.base,328495.69);assert.equal(loaded.total,328495.69);assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
+  await verifyPdfDownload(loaded);
+  c.value='Desregulado';await c.fire('change');
+  await get('quote-load-sale').fire('click');assert.equal(loaded.base,297281.18);
+  provider.value='Premedic';await provider.fire('change');
+  p.value='AMBA';await p.fire('change');c.value='Directo';await c.fire('change');plan.value='400';await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  assert.equal(loaded.provider,'Premedic');assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
+  const january=JSON.parse(fs.readFileSync('family-rates/Premedic/2027-01.json','utf8'));
+  assert.equal(loaded.base,january.groups.AMBA.find(x=>x.name==='400'&&x.category==='Directo').prices.couple1[2]/100);
+  await verifyPdfDownload(loaded);
+  month.value='2026-12';await month.fire('change');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.source,'Vigentes a Diciembre 2026');
+  c.value='Desregulado';await c.fire('change');assert(get('quote-add-discount').classList.contains('hidden'));
+  assert.match(promotion.children[0].children[0].children[0].textContent,/suspendidas/i);
+  source.value='salary';await source.fire('change');amountInput.value='1000000';await amountInput.fire('input');
+  await get('quote-load-sale').fire('click');assert.equal(loaded.contribution,76500);
+  provider.value='Omint';await provider.fire('change');assert.equal(discounts.children.length,0);
   console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1});

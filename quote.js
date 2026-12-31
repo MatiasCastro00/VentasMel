@@ -31,28 +31,29 @@ function parseAvalian(lines) {
   return result;
 }
 
-function parseOmint(lines) {
-  const result = { provider: 'Omint', name: '', plan: '', value: null, discounts: [], capitas: null };
-  let province = '', finalTotal = null, subtotal = null, iva = 0, iibb = 0;
+function parseOmint(lines,provider='Omint') {
+  const result = { provider, name: '', plan: '', value: null, discounts: [], capitas: null };
+  let province = '', modality='', finalTotal = null, subtotal = null, iva = 0, iibb = 0, contribution=0;
   for (const text of lines) {
     const normalized = plain(text);
     if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
-    else if (normalized.startsWith('PROVINCIA:')) province = String(text).replace(/^\s*Provincia\s*:\s*/i, '').trim();
-    else if (normalized.startsWith('PLAN:')) result.plan = String(text).replace(/^\s*Plan\s*:\s*/i, '').split(/\s*[·]\s*|\s+-\s+/)[0].trim();
+    else if (normalized.startsWith('PROVINCIA:')||normalized.startsWith('ZONA:')) province = String(text).replace(/^\s*(?:Provincia|Zona)\s*:\s*/i, '').trim();
+    else if (normalized.startsWith('PLAN:')) {const parts=String(text).replace(/^\s*Plan\s*:\s*/i, '').split(/\s*[·]\s*|\s+-\s+/);result.plan=parts[0].trim();if(provider!=='Omint')modality=parts[1]?.trim()||'';}
     else if (normalized.startsWith('VALOR DEL PLAN')) { result.value = amount(text); const match = normalized.match(/\((\d+) CAPITAS\)/); if (match) result.capitas = Number(match[1]); }
     else if (normalized.startsWith('SUBTOTAL CON DESCUENTOS')) subtotal = amount(text);
     else if (normalized.startsWith('IVA (')) iva = amount(text) ?? 0;
     else if (/^INGRESOS BRUTOS \(4\s*%\)\s*\$/.test(normalized)) iibb = amount(text) ?? 0;
     else if (normalized.startsWith('TOTAL A PAGAR')) finalTotal = amount(text);
+    else if (normalized.startsWith('APORTES DE OBRA SOCIAL')) contribution=Math.abs(amount(text)??0);
     else if (normalized.startsWith('MONTO FIJO ·') || /\(\s*\d+(?:[.,]\d+)?%\s*\)/.test(text)) {
       const value = amount(text.slice(text.lastIndexOf('$')));
       if (value !== null) result.discounts.push(Math.abs(value));
     }
   }
-  if (province && result.plan) result.plan += ` (${province})`;
-  if (!result.plan || result.value === null) throw new Error('No se pudieron leer el plan y el valor de la cotización de Omint.');
+  if (province && result.plan) result.plan += ` (${modality?modality+' · ':''}${province})`;
+  if (!result.plan || result.value === null) throw new Error('No se pudieron leer el plan y el valor de la cotización de '+provider+'.');
   if (plain(result.name) === 'POTENCIAL ASOCIADO') result.name = '';
-  const net = subtotal ?? finalTotal;
+  const net = subtotal ?? (finalTotal===null?null:finalTotal+contribution);
   if (net !== null && result.discounts.length) {
     const previous = result.discounts.slice(0, -1).reduce((sum, value) => sum + value, 0);
     result.discounts[result.discounts.length - 1] = Math.max(0, Math.round((result.value - net - previous) * 100) / 100);
@@ -62,12 +63,13 @@ function parseOmint(lines) {
 }
 
 function parseQuoteLines(lines) {
+  for(const provider of ['DoctoRed','Premedic'])if(lines.some(text=>plain(text)==='PREPAGA: '+plain(provider))&&lines.some(text=>plain(text).startsWith('VALOR DEL PLAN')))return parseOmint(lines,provider);
   if (lines.some(text => plain(text).includes('OMINT')) && lines.some(text => plain(text).startsWith('VALOR DEL PLAN'))) return parseOmint(lines);
   if (lines.some(text => /\bPLAN A COTIZAR\s*:/.test(plain(text))) && lines.some(text => plain(text).startsWith('PRECIO TOTAL'))) return parseAvalian(lines);
   if (!lines.some(text => plain(text).startsWith('COTIZACION DE ')) ||
       !lines.some(text => plain(text).startsWith('DETALLE ')) ||
       !lines.some(text => plain(text).startsWith('VALOR DE PLAN'))) {
-    throw new Error('Formato de cotización no encontrado. Usá una cotización compatible de Sancor, Avalian u Omint.');
+    throw new Error('Formato de cotización no encontrado. Usá una cotización compatible de Sancor, Avalian, Omint, Premedic o DoctoRed.');
   }
   const result = { provider: 'Sancor', name: '', plan: '', value: null, discounts: [] };
   for (const text of lines) {

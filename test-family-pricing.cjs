@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {familyPrice}=require('./family-pricing.js');
+const {parseDoctoRed,parsePremedic}=require('./scripts/family-catalog.cjs');
+const {monthName,premedicFiles}=require('./scripts/sync-family.cjs');
+const adult=age=>({kind:'adult',age}),child=age=>({kind:'child',age});
+const catalog=(provider,month='2027-01')=>JSON.parse(fs.readFileSync(`family-rates/${provider}/${month}.json`,'utf8'));
+const plan=(provider,region,mode,name,month)=>catalog(provider,month).groups[region].find(p=>p.category===mode&&p.name===name);
+const doctor=plan('DoctoRed','General','Directo','1000');
+assert.equal(familyPrice(doctor,[adult(30),adult(44),child(5)]).base,328495.69);
+assert.equal(familyPrice(doctor,[adult(44),adult(30),child(5)]).base,328495.69);
+assert.equal(familyPrice(doctor,[adult(30),child(5),child(10),child(14)]).base,265592.27);
+assert.throws(()=>familyPrice(doctor,[adult(61)]));
+assert.throws(()=>familyPrice(doctor,[adult(30),child(18)]));
+const prem=plan('Premedic','AMBA','Directo','400');
+assert.equal(familyPrice(prem,[adult(30),adult(43),child(8)]).base,547800);
+assert.equal(familyPrice(prem,[adult(30),child(8)]).base,228027+103393);
+assert.equal(familyPrice(prem,[adult(30),child(0)]).base,228027+276630);
+assert.equal(familyPrice(prem,[adult(61),adult(63)]).base,562997+273780+258464);
+assert.throws(()=>familyPrice(prem,[adult(65)]));
+assert.throws(()=>familyPrice(prem,[adult(30),adult(32),adult(35)]));
+assert.throws(()=>familyPrice(prem,[adult(30),child(25)]));
+assert.equal(familyPrice(plan('DoctoRed','General','Desregulado','1000','2026-12'),[adult(25)]).base,62316.56);
+assert.throws(()=>parseDoctoRed('LISTA DOCTORED','2027-01'));
+assert.throws(()=>parsePremedic('Vigencia enero 2027 AMBA - Desregulados','Directo','AMBA','2027-01'));
+assert.equal(monthName('ENERO´27'),'2027-01');
+assert.equal(monthName('DICIEMBRE', '2026'),'2026-12');
+assert.equal(monthName('NOMINAS´26'),null);
+const files=['Dire. AMBA','Dire INTERIOR','Desre AMBA','Desre INTERIOR','Plan Simple'].map(name=>({name:name+'.pdf',mimeType:'application/pdf'}));
+assert.equal(premedicFiles(files).length,4);
+assert.throws(()=>premedicFiles(files.slice(1)));
+for(const provider of ['DoctoRed','Premedic']){
+  const index=JSON.parse(fs.readFileSync(`family-rates/${provider}/index.json`,'utf8'));
+  assert.deepEqual(index.map(x=>x.month),['2027-01','2026-12']);
+  for(const entry of index)assert.equal(catalog(provider,entry.month).revision,entry.revision);
+  assert.equal(JSON.parse(fs.readFileSync(`family-rates/${provider}/latest.json`,'utf8')).month,index[0].month);
+}
+console.log('Tarifas familiares, edad mayor, adicionales, IVA fuente, recargos y vigencias verificadas.');

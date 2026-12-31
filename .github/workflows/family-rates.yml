@@ -1,0 +1,50 @@
+name: Actualizar precios Premedic y DoctoRed
+on:
+  schedule:
+    - cron: '23 12 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/sync-family.cjs'
+      - 'scripts/family-catalog.cjs'
+      - '.github/workflows/family-rates.yml'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: sync-family-rates
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Instalar lector PDF
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Leer listas mensuales de Drive
+        id: read
+        run: node scripts/sync-family.cjs
+      - name: Publicar listas verificadas o avisos de actualización
+        if: always() && (steps.read.outcome == 'success' || steps.read.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add family-rates/
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Actualizar nóminas de Premedic y DoctoRed'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          # Los pushes del bot no disparan por sí solos GitHub Pages.
+          for provider in Premedic DoctoRed; do
+            if ! curl -fsSL --max-time 20 "https://matiascastro00.github.io/VentasMel/family-rates/$provider/latest.json?rev=$(git rev-parse HEAD)" | cmp -s "family-rates/$provider/latest.json" -; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+              break
+            fi
+          done

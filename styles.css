@@ -260,3 +260,12 @@ body.dark .sidebar .brand-icon{background-image:url('branding/variantes/icono-os
 .omint-month-options summary:hover,.omint-month-options summary:focus-visible{color:var(--ink);text-decoration:underline}
 .omint-month-options label{display:grid;gap:7px;width:min(100%,340px);font-size:13px;margin:6px 0 0}
 .omint-month-options select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:var(--ink);font:inherit}
+.promotion-suggestions{display:grid;gap:8px}
+.promotion-suggestions:empty{display:none}
+.promotion-suggestions:not(:empty){margin-bottom:14px}
+.promotion-suggestion{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px dashed var(--line);border-radius:9px;background:rgba(128,128,128,.07);color:var(--muted);font-size:.9rem}
+.promotion-suggestion>div{display:grid;gap:3px;min-width:0}
+.promotion-suggestion strong{font-weight:600;color:inherit}
+.promotion-suggestion span,.promotion-suggestion a{font-size:.8rem;color:inherit}
+.promotion-suggestion a{width:fit-content;text-decoration:underline}
+.promotion-add{flex:0 0 auto;min-width:38px;font-size:1.15rem;padding:5px 10px}
