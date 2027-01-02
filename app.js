@@ -591,7 +591,7 @@ async function loadOmintQuoteAsSale(event){
   const provider=quote.provider||'Omint';
   let sheet=findQuoteProviderSheet(provider);
   if(!sheet){$('new-sheet-name').value=provider;await createSheet({preventDefault(){}});sheet=findQuoteProviderSheet(provider);if(!sheet)return}
-  resetSaleForm();const form=$('sale-form');form.elements.prepaga.value=sheet.title;form.elements.capitas.value=String(quote.count);form.elements.plan.value=`${provider} ${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province})`;form.elements.valor.value=String(quote.base+(quote.iva||0)+(quote.iibb||0));form.elements.nombre.value=name;
+  resetSaleForm();const form=$('sale-form');form.elements.prepaga.value=sheet.title;form.elements.capitas.value=String(quote.count);form.elements.plan.value=`${provider} ${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province})${quote.copays?' · '+quote.copays:''}`;form.elements.valor.value=String(quote.base+(quote.iva||0)+(quote.iibb||0));form.elements.nombre.value=name;
   $('discount-list').replaceChildren();quote.reductions.forEach(item=>addDiscount(String(item.amount)));
   $('quote-status').textContent=`Cotización ${provider} de ${quote.province} cargada: ${quote.count} cápitas y ${quote.reductions.length} descuento${quote.reductions.length===1?'':'s'}. Completá los datos del cliente y revisá el importe antes de guardar.`;
   updateGain();showView('add');

@@ -58,7 +58,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const first=pinned.quote;
     const other=quote && (quote.category!==first.category || quote.plan!==first.plan);
     const line=document.createElement('strong');
-    line.textContent=first.category+' · '+first.plan+' — '+money(first.total);
+    line.textContent=first.category+' · '+first.plan+' · '+first.copays+' - '+money(first.total);
     const pdf=document.createElement('button');
     pdf.type='button';pdf.className='button outline';pdf.textContent='PDF del plan fijado';
     pdf.disabled=checking;
@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     comparison.replaceChildren(line,pdf,difference);
     if(other){
       const delta=quote.total-first.total;
-      difference.textContent=quote.category+' · '+quote.plan+' — '+money(quote.total)+'. '+(delta===0?'Mismo importe.':money(Math.abs(delta))+(delta>0?' más':' menos')+' que el plan fijado.');
+      difference.textContent=quote.category+' · '+quote.plan+' · '+quote.copays+' - '+money(quote.total)+'. '+(delta===0?'Mismo importe.':money(Math.abs(delta))+(delta>0?' más':' menos')+' que el plan fijado.');
     }
   }
   pinButton.addEventListener('click',()=>{
@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     const categoryChanged=renderedCategory!==category.value;
     if(provinceChanged||categoryChanged){
       const previous=plan.value,plans=selectedPlans().filter(item=>item.category===category.value).map(item=>item.name);
-      options(plan,plans.length?'Elegí un plan':'No hay planes disponibles',plans);
+      plan.replaceChildren(new Option(plans.length?'Elegí un plan':'No hay planes disponibles',''),...plans.map(value=>new Option(value+' · '+planCopays(provider.value,value),value)));
       if(plans.includes(previous))plan.value=previous;
       renderedCategory=category.value;
     }
@@ -283,7 +283,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     const appliedCents=Math.min(contributionCents,dueCents);
     const contribution=appliedCents/100,final=(dueCents-appliedCents)/100;
-    quote={provider:provider.value,province:province.value,category:category.value,plan:chosen.name,tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,iibbRate,iibb,contribution,total:final,family,taxIncluded:chosen.taxIncluded};pdfButton.disabled=false;saleButton.disabled=false;
+    quote={provider:provider.value,province:province.value,category:category.value,plan:chosen.name,copays:planCopays(provider.value,chosen.name),tier,count,people,detail,base,reductions,subtotal,ivaRate,iva,iibbRate,iibb,contribution,total:final,family,taxIncluded:chosen.taxIncluded};pdfButton.disabled=false;saleButton.disabled=false;
     const totalDiscount=[percentPoints?percentPoints/100+'%':'',fixedCents?money(fixedCents/100):''].filter(Boolean).join(' + ')||'0%';
     result.replaceChildren();const strong=document.createElement('strong');strong.textContent=`Total con descuentos${ivaRate||iibbRate?' e impuestos':''}: ${money(final)}`;const note=document.createElement('span');note.textContent=`Valor del plan: ${money(base)} · Descuentos: ${totalDiscount} · ${count} cápita${count===1?'':'s'} · tramo ${tier.min} a ${tier.max}`;
     if(family)note.textContent=`Valor del grupo: ${money(base)} · ${count} integrante${count===1?'':'s'} · tramo de edad ${tier.min} a ${tier.max} años`+(reductions.length?' · Descuentos: '+totalDiscount:'');
@@ -307,7 +307,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(iibbRate)taxes.push(`Ingresos Brutos (4 %): ${money(iibb)}`);
     const tax=document.createElement('span');
     tax.textContent=family?(chosen.taxIncluded?'IVA incluido en la nómina':'Tarifa sin IVA según la nómina'):taxes.length?[`Subtotal con descuentos: ${money(subtotal)}`,...taxes].join(' · '):'Sin impuestos agregados';
-    result.append(strong,note,tax);
+    const copays=document.createElement('span');copays.textContent=quote.copays;
+    result.append(strong,copays,note,tax);
     if(contributionType.value){
       strong.textContent=`Total a pagar: ${money(final)}`;
       const line=document.createElement('span');

@@ -33,12 +33,14 @@ function parseAvalian(lines) {
 
 function parseOmint(lines,provider='Omint') {
   const result = { provider, name: '', plan: '', value: null, discounts: [], capitas: null };
-  let province = '', modality='', finalTotal = null, subtotal = null, iva = 0, iibb = 0, contribution=0, pendingTotal=false;
+  let province = '', modality='', copays='', finalTotal = null, subtotal = null, iva = 0, iibb = 0, contribution=0, pendingTotal=false;
   for (const text of lines) {
     const normalized = plain(text);
+    const copayMatch=String(text).match(/(?:^|\s*·\s*)(Con copagos|Sin copagos|Copagos a confirmar)\s*$/i);
+    if(copayMatch)copays=copayMatch[1];
     if (pendingTotal && /^\$/.test(normalized)) { finalTotal=amount(text); pendingTotal=false; }
     else if (normalized.startsWith('TITULAR:')) result.name=String(text).replace(/^\s*Titular\s*:\s*/i,'').trim();
-    else if (provider!=='Omint' && normalized.startsWith('MODALIDAD:')) modality=String(text).replace(/^\s*Modalidad\s*:\s*/i,'').trim();
+    else if (provider!=='Omint' && normalized.startsWith('MODALIDAD:')) modality=String(text).replace(/^\s*Modalidad\s*:\s*/i,'').split('·')[0].trim();
     else if (normalized.startsWith('COTIZACION DE ')) result.name = String(text).replace(/^\s*COTIZACI[ÓO]N\s+DE\s+/i, '').trim();
     else if (normalized.startsWith('PROVINCIA:')||normalized.startsWith('ZONA:')) province = String(text).replace(/^\s*(?:Provincia|Zona)\s*:\s*/i, '').trim();
     else if (provider==='Omint' && normalized.startsWith('CODIGO DE PLAN:')) result.plan=String(text).split(':').slice(1).join(':').split('·')[0].trim();
@@ -56,6 +58,7 @@ function parseOmint(lines,provider='Omint') {
     }
   }
   if (province && result.plan) result.plan += ` (${modality?modality+' · ':''}${province})`;
+  if(copays&&result.plan)result.plan+=' · '+copays;
   if (!result.plan || result.value === null) throw new Error('No se pudieron leer el plan y el valor de la cotización de '+provider+'.');
   if (plain(result.name) === 'POTENCIAL ASOCIADO') result.name = '';
   const net = subtotal ?? (finalTotal===null?null:finalTotal+contribution);

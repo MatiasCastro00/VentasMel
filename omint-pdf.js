@@ -13,6 +13,7 @@ async function downloadOmintPdf(quote, clientName) {
   const date=new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'long',year:'numeric'}).format(new Date());
   const region=`${quote.family?'Zona':'Provincia'}: ${quote.province}`;
   const mode=quote.family?quote.category:(quote.contribution>0?'Con aportes':'Sin aportes');
+  const modeLabel=quote.copays?mode+' · '+quote.copays:mode;
   const memberLabel=(person,i)=>i===0?'Titular':person.kind==='child'?'Hijo/a':'Adulto / familiar';
   const planText=`Plan: ${quote.plan}`;
   doc.setTitle(filename);let page,y,pageNumber=0;
@@ -106,13 +107,13 @@ async function downloadOmintPdf(quote, clientName) {
       headerLabel('TOTAL MENSUAL A PAGAR',39,H-144,color('e3d5fb'));
       at(format(quote.total),38,H-205,61,bold,white,325);
       at('Plan '+quote.plan,39,H-239,20,font,white,308);
-      at('Modalidad: '+mode,39,H-261,11,font,color('e3d5fb'),305);
+      at('Modalidad: '+modeLabel,39,H-261,11,font,color('e3d5fb'),305);
       y=b-15;
     }else if(prem){
       path([P.moveTo(0,H),P.lineTo(W,H),P.lineTo(W,H-203),P.appendBezierCurve(W-100,H-358,W-350,H-116,0,H-264),P.closePath()],soft);
       page.drawCircle({x:-35,y:H+20,size:151,color:color('9adcca')});page.drawCircle({x:-35,y:H+20,size:106,color:color('00a69f')});
       drawLogo((W-236)/2,H-28,236);center(`Cotización ${quote.count>1?'familiar':'individual'} · ${date}`,W/2,H-105,12,font,ink,CW);center(planText,W/2,H-161,45,serifBold,ink,CW);
-      center(`Modalidad: ${mode}`,W/2,H-190,15,font,ink,CW);y=H-289;
+      center(`Modalidad: ${modeLabel}`,W/2,H-190,15,font,ink,CW);y=H-289;
     }else{
       drawLogo(L,H-22,122);right(date,R,H-45,12.5,font,ink,CW-150);
       const b=H-283;
@@ -122,7 +123,7 @@ async function downloadOmintPdf(quote, clientName) {
       const size=Math.min(50,249/(font.widthOfTextAtSize('Plan ',1)+bold.widthOfTextAtSize(displayPlan,1)));
       at('Plan',L,H-192,size,font,white);
       at(displayPlan,L+font.widthOfTextAtSize('Plan ',size),H-192,size,bold,white);
-      at(mode,L,H-230,15,font,white,249);
+      at(modeLabel,L,H-230,15,font,white,249);
       at('Código de plan: '+quote.plan+' · '+quote.category,L,H-255,10,font,color('cdd4fa'),249);
       rect(0,b-58,W,58,soft);
       at('TITULAR:',L,b-33,11,bold,ink,68);right(name,R,b-33,18,bold,ink,CW-80);y=b-70;
@@ -165,6 +166,7 @@ async function downloadOmintPdf(quote, clientName) {
   const notes=quote.family?[
     'Precios '+provider+'. '+quote.source+'.',quote.taxIncluded?'IVA incluido en la nómina.':'Tarifa sin IVA según la nómina.',...(doctor?['Descuentos promocionales ya incluidos en la lista.']:[]),...(quote.family.warning?[quote.family.warning]:[]),'La cotización está sujeta a cambios y condiciones comerciales.'
   ]:['Los descuentos se aplican sobre la cuota antes de los impuestos.','Precios Omint Empresas. '+quote.source+'.',quote.ivaRate?'El total incluye IVA del 10,5 %.':'Los importes no incluyen IVA aplicable a socios directos.','La cotización está sujeta a cambios y condiciones comerciales.'];
+  if(quote.copays==='Sin copagos')notes.push('Pueden aplicar cargos en prestaciones específicas según las condiciones del plan.');
   function wrap(s,size,max){const out=[];let part='';for(const word of String(s).split(/\s+/)){const next=part?part+' '+word:word;if(part&&font.widthOfTextAtSize(next,size)>max){out.push(part);part=word}else part=next}if(part)out.push(part);return out}
   function footer(){
     const noteLines=notes.flatMap(n=>wrap(n,10,CW-8)),noteHeight=noteLines.length*13+30;

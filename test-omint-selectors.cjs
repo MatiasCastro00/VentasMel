@@ -103,7 +103,7 @@ async function verifyPdfDownload(quote) {
     assert.equal(imported.name, 'María Pérez');
     assert.equal(imported.provider,quote.provider||'Omint');
     assert.equal(imported.capitas,quote.count);
-    assert.equal(imported.plan,`${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province})`);
+    assert.equal(imported.plan,`${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province}) · ${quote.copays}`);
     assert.deepEqual(imported.discounts, Array.from(quote.reductions, item => item.amount));
     // Los aportes cubren parte del pago, sin alterar la base de comisión.
     assert.equal(imported.value - imported.discounts.reduce((sum, value) => sum + value, 0), quote.total + quote.contribution);
@@ -182,6 +182,15 @@ async function main() {
   await get('quote-load-sale').fire('click');
   assert.equal(loaded.base,loaded.subtotal);
   assert.equal(loaded.reductions.length,0);
+  assert.equal(loaded.copays,'Sin copagos');
+  assert(plan.options.some(option=>option.value==='2500_24'&&option.text.includes('Sin copagos')));
+  // Keep codes identical for pricing while labeling each commercial coverage option.
+  c.value='B';await c.fire('change');plan.value='2500_20';await plan.fire('change');
+  await get('quote-load-sale').fire('click');
+  assert.equal(loaded.copays,'Con copagos');
+  assert(plan.options.some(option=>option.value==='2500_20'&&option.text.includes('Con copagos')));
+  await verifyPdfDownload(loaded);
+  c.value='201602';await c.fire('change');plan.value='2500_24';await plan.fire('change');
   const promotion=get('quote-discount-suggestions');
   assert.equal(promotion.children[0].children[1].textContent,'+');
   const addPromo=promotion.children[0].children[1];
@@ -310,10 +319,12 @@ async function main() {
   c.value='Directo';await c.fire('change');plan.value='1000';await plan.fire('change');
   await get('quote-load-sale').fire('click');
   assert.equal(loaded.provider,'DoctoRed');assert.equal(loaded.base,328495.69);assert.equal(loaded.total,328495.69);assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
+  assert.equal(loaded.copays,'Sin copagos');
   await verifyPdfDownload(loaded);
   assert(plan.options.some(option=>option.value==='500 Plus'));
   plan.value='500 Plus';await plan.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.base,347668.56);assert.equal(loaded.total,347668.56);assert.equal(loaded.iva,0);assert.equal(loaded.reductions.length,0);
+  assert.equal(loaded.copays,'Con copagos');
   await verifyPdfDownload(loaded);
   c.value='Monotributo';await c.fire('change');plan.value='500 Plus';await plan.fire('change');
   await get('quote-load-sale').fire('click');assert.equal(loaded.base,361827.01);assert.equal(loaded.total,361827.01);assert.equal(loaded.contribution,0);assert.equal(loaded.iva,0);
@@ -330,9 +341,14 @@ async function main() {
   p.value='AMBA';await p.fire('change');c.value='Directo';await c.fire('change');plan.value='400';await plan.fire('change');
   await get('quote-load-sale').fire('click');
   assert.equal(loaded.provider,'Premedic');assert.equal(loaded.reductions.length,0);assert.equal(loaded.iva,0);
+  assert.equal(loaded.copays,'Sin copagos');
   const january=JSON.parse(fs.readFileSync('family-rates/Premedic/2027-01.json','utf8'));
   assert.equal(loaded.base,january.groups.AMBA.find(x=>x.name==='400'&&x.category==='Directo').prices.couple1[2]/100);
   await verifyPdfDownload(loaded);
+  plan.value='200';await plan.fire('change');await get('quote-load-sale').fire('click');
+  assert.equal(loaded.copays,'Con copagos');
+  await verifyPdfDownload(loaded);
+  plan.value='400';await plan.fire('change');await get('quote-load-sale').fire('click');
   // A manually confirmed Premedic direct discount must survive the PDF roundtrip.
   await get('quote-add-discount').fire('click');
   const premDiscount=discounts.children[0], [premReason,premType,premField]=premDiscount.children;
