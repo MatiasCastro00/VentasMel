@@ -489,6 +489,11 @@ function renderSalePromotion(){
 }
 function updateGain(){renderSalePromotion();try{const value=parseMoney($('sale-value').value,'el valor del plan',true),discounts=discountValues(),multiplier=Number($('sale-multiplier').value);if(editingSale&&!financialChanged(editingSale,value,discounts,multiplier)){$('calculated-gain').textContent=realDisplay(editingSale,editingSale.values[7]!==''&&editingSale.values[7]!==undefined?editingSale.values[7]:editingSale.values[6]);return}$('calculated-gain').textContent=displayMoney(calculateGain(value,discounts,multiplier).gain)}catch{$('calculated-gain').textContent='—'}}
 function addDiscount(value=''){const row=document.createElement('div');row.className='discount-row';const label=document.createElement('label');label.textContent='Bonificación';const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.placeholder='Ej. 106.770';input.dataset.discount='';input.value=value;input.required=true;input.addEventListener('input',updateGain);label.append(input);const remove=document.createElement('button');remove.type='button';remove.className='icon-button danger';remove.setAttribute('aria-label','Quitar bonificación');remove.textContent='×';remove.addEventListener('click',()=>{row.remove();updateGain()});row.append(label,remove);$('discount-list').append(row);updateGain()}
+function quoteProviderKey(value){return String(value||'').toLocaleLowerCase().replace(/\s/g,'').replace(/^doctorred$/,'doctored')}
+function findQuoteProviderSheet(provider,allowPartial=false){
+  const key=quoteProviderKey(provider);
+  return state.sheets.find(item=>quoteProviderKey(item.title)===key)||(allowPartial?state.sheets.find(item=>item.title.toLocaleLowerCase().includes(provider.toLocaleLowerCase())):undefined);
+}
 function hideImportProvider(){
   const button=$('create-import-provider');
   button.classList.add('hidden');button.onclick=null;
@@ -502,7 +507,7 @@ function offerImportProvider(provider){
     if(book!==state.book || id!==state.sheetId || mode!==state.mode){hideImportProvider();return;}
     try{
       button.disabled=true;
-      let sheet=state.sheets.find(item=>item.title.toLocaleLowerCase()===provider.toLocaleLowerCase());
+      let sheet=findQuoteProviderSheet(provider,true);
       if(!sheet){await createPrepaga(provider);sheet=state.sheets.find(item=>item.title===provider);}
       if(!sheet)throw Error('No se encontró la prepaga. Actualizá la planilla antes de continuar.');
       $('sale-sheet').value=sheet.title;
@@ -512,7 +517,7 @@ function offerImportProvider(provider){
     }catch(error){toast(error.message,true)}finally{button.disabled=false}
   };
 }
-async function importQuote(){hideImportProvider();const file=$('quote-file').files?.[0];if(!file)return;const status=$('quote-status');status.textContent='Leyendo cotización… Si es un escaneo puede tardar un momento.';try{if(!window.PulsoQuote)throw Error('No se pudo cargar el lector de cotizaciones. Recargá la página.');const {readQuotePdf}=window.PulsoQuote;const book=state.book,id=state.sheetId,mode=state.mode;const quote=await readQuotePdf(file),form=$('sale-form');if($('quote-file').files?.[0]!==file || state.book!==book || state.sheetId!==id || state.mode!==mode)return;if(quote.name)form.elements.nombre.value=quote.name;if(quote.plan)form.elements.plan.value=quote.plan;if(quote.value!==null)form.elements.valor.value=String(quote.value);if(quote.capitas)form.elements.capitas.value=String(quote.capitas);const sheet=state.sheets.find(item=>item.title.toLocaleLowerCase().includes(quote.provider.toLocaleLowerCase()));form.elements.prepaga.value=sheet?.title||'';updateSuggestedAlta();if(!sheet)offerImportProvider(quote.provider);$('discount-list').replaceChildren();quote.discounts.forEach(value=>addDiscount(String(value)));updateGain();status.textContent=`Cotización de ${quote.provider} leída: ${quote.discounts.length} bonificación${quote.discounts.length===1?'':'es'}. ${sheet?'Prepaga seleccionada.':`Elegí una prepaga existente o agregá ${quote.provider} desde este formulario.`} ${quote.ocr?"El texto se reconoció desde una imagen. ":""}Revisá los campos antes de guardar.`}catch(error){status.textContent=error.message||'No se pudo leer el PDF. Completá los campos manualmente.';toast(error.message,true)}}
+async function importQuote(){hideImportProvider();const file=$('quote-file').files?.[0];if(!file)return;const status=$('quote-status');status.textContent='Leyendo cotización… Si es un escaneo puede tardar un momento.';try{if(!window.PulsoQuote)throw Error('No se pudo cargar el lector de cotizaciones. Recargá la página.');const {readQuotePdf}=window.PulsoQuote;const book=state.book,id=state.sheetId,mode=state.mode;const quote=await readQuotePdf(file),form=$('sale-form');if($('quote-file').files?.[0]!==file || state.book!==book || state.sheetId!==id || state.mode!==mode)return;if(quote.name)form.elements.nombre.value=quote.name;if(quote.plan)form.elements.plan.value=quote.plan;if(quote.value!==null)form.elements.valor.value=String(quote.value);if(quote.capitas)form.elements.capitas.value=String(quote.capitas);const sheet=findQuoteProviderSheet(quote.provider,true);form.elements.prepaga.value=sheet?.title||'';updateSuggestedAlta();if(!sheet)offerImportProvider(quote.provider);$('discount-list').replaceChildren();quote.discounts.forEach(value=>addDiscount(String(value)));updateGain();status.textContent=`Cotización de ${quote.provider} leída: ${quote.discounts.length} bonificación${quote.discounts.length===1?'':'es'}. ${sheet?'Prepaga seleccionada.':`Elegí una prepaga existente o agregá ${quote.provider} desde este formulario.`} ${quote.ocr?"El texto se reconoció desde una imagen. ":""}Revisá los campos antes de guardar.`}catch(error){status.textContent=error.message||'No se pudo leer el PDF. Completá los campos manualmente.';toast(error.message,true)}}
 function dateISO(value){if(typeof value==='number')return new Date(Date.UTC(1899,11,30)+Math.round(value)*86400000).toISOString().slice(0,10);const text=String(value||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(text))return text;const match=text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return match?`${match[3]}-${match[2].padStart(2,'0')}-${match[1].padStart(2,'0')}`:''}
 function saleGain(row){const value=row.values[7]!==''&&row.values[7]!==undefined?row.values[7]:row.values[6];const formula=String(value||''),gainColumn=row.ordered?'H':'G';if(formula.replaceAll('$','').toUpperCase()===`=${gainColumn}${row.row}*2`&&Number.isFinite(Number(row.values[6])))return Number(row.values[6])*2;const number=Number(value);return value!==''&&value!==undefined&&Number.isFinite(number)?number:null}
 function salePaid(row){return /^(sí|si|pagado|true|1)$/i.test(String(row.values[PAID_COLUMN]||'').trim())}
@@ -584,9 +589,8 @@ async function loadOmintQuoteAsSale(event){
   const {quote,name}=event.detail;if(state.busy||!quote||!state.mode)return;
   if(!(await selectSaleSeller()))return;
   const provider=quote.provider||'Omint';
-  const matches=item=>item.title.toLocaleLowerCase()===provider.toLocaleLowerCase()||(provider==='DoctoRed'&&item.title.toLocaleLowerCase().replace(/\s/g,'')==='doctorred');
-  let sheet=state.sheets.find(matches);
-  if(!sheet){$('new-sheet-name').value=provider;await createSheet({preventDefault(){}});sheet=state.sheets.find(matches);if(!sheet)return}
+  let sheet=findQuoteProviderSheet(provider);
+  if(!sheet){$('new-sheet-name').value=provider;await createSheet({preventDefault(){}});sheet=findQuoteProviderSheet(provider);if(!sheet)return}
   resetSaleForm();const form=$('sale-form');form.elements.prepaga.value=sheet.title;form.elements.capitas.value=String(quote.count);form.elements.plan.value=`${provider} ${quote.plan} (${quote.family?quote.category+' · ':''}${quote.province})`;form.elements.valor.value=String(quote.base+(quote.iva||0)+(quote.iibb||0));form.elements.nombre.value=name;
   $('discount-list').replaceChildren();quote.reductions.forEach(item=>addDiscount(String(item.amount)));
   $('quote-status').textContent=`Cotización ${provider} de ${quote.province} cargada: ${quote.count} cápitas y ${quote.reductions.length} descuento${quote.reductions.length===1?'':'s'}. Completá los datos del cliente y revisá el importe antes de guardar.`;

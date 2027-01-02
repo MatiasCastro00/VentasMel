@@ -44,6 +44,35 @@ function sampleWorkbook(price) {
   return XLSX.write(book,{type:'buffer',bookType:'xls'});
 }
 
+// Execute the actual browser importer and its sales form handler against the downloaded PDF.
+// PDF.js runs with its Node-compatible worker; the form is isolated from any live spreadsheet.
+async function verifySalesImport(file, imported) {
+  const pdfjs = await import('./vendor/pdf.min.mjs');
+  const elements = new Map();
+  const get = id => {if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id);};
+  const form = get('sale-form');
+  form.elements = Object.fromEntries(['nombre','plan','valor','capitas','prepaga'].map(key=>[key,{value:''}]));
+  get('quote-file').files = [file];
+  const document = {currentScript:{src:'https://example.org/app.js'},baseURI:'https://example.org/',
+    addEventListener(){},getElementById:get,createElement:tag=>Object.assign(new Element(),{tag,dataset:{}})};
+  const app = vm.createContext({URL,Uint8Array,document,console,
+    pdfjsLib:{getDocument:pdfjs.getDocument,GlobalWorkerOptions:{}}});
+  vm.runInContext(fs.readFileSync('quote.js','utf8'),app);
+  app.window={PulsoQuote:app.PulsoQuote};
+  vm.runInContext(fs.readFileSync('app.js','utf8'),app);
+  vm.runInContext("state.sheets=[{title:'Omint'},{title:'Doctor Red'},{title:'Premedic'}]; state.mode='local';",app);
+  app.updateSuggestedAlta=()=>{};app.updateGain=()=>{};
+  app.toast=message=>{throw Error(message)};
+  await app.importQuote();
+  assert.match(get('quote-status').textContent,/Prepaga seleccionada/);
+  assert(get('create-import-provider').classList.contains('hidden'));
+  assert.equal(form.elements.prepaga.value,imported.provider==='DoctoRed'?'Doctor Red':imported.provider);
+  assert.equal(form.elements.nombre.value,imported.name);
+  assert.equal(form.elements.plan.value,imported.plan);
+  assert.equal(Number(form.elements.capitas.value),imported.capitas);
+  assert.equal(app.parseMoney(form.elements.valor.value,'valor',true),imported.value);
+  assert.deepEqual(get('discount-list').children.map(row=>app.parseMoney(row.children[0].children[0].value,'bonificacion',true)),imported.discounts);
+}
 async function verifyPdfDownload(quote) {
   let download;
   const link = {click() { download = fetch(this.href); }, remove() {}};
@@ -69,7 +98,8 @@ async function verifyPdfDownload(quote) {
 
     globalThis.DOMMatrix ??= class {};
     const {readQuotePdf} = await import('./quote.mjs');
-    const imported = await readQuotePdf({name: link.download, size: data.byteLength, arrayBuffer: async () => data});
+    const file = {name: link.download, size: data.byteLength, arrayBuffer: async () => data.slice(0)};
+    const imported = await readQuotePdf(file);
     assert.equal(imported.name, 'María Pérez');
     assert.equal(imported.provider,quote.provider||'Omint');
     assert.equal(imported.capitas,quote.count);
@@ -77,6 +107,7 @@ async function verifyPdfDownload(quote) {
     assert.deepEqual(imported.discounts, Array.from(quote.reductions, item => item.amount));
     // Los aportes cubren parte del pago, sin alterar la base de comisión.
     assert.equal(imported.value - imported.discounts.reduce((sum, value) => sum + value, 0), quote.total + quote.contribution);
+    await verifySalesImport(file, imported);
   } finally {
     URL.revokeObjectURL(link.href);
   }
@@ -291,6 +322,9 @@ async function main() {
   assert(!plan.options.some(option=>option.value==='500 Plus'));
   plan.value='1000';await plan.fire('change');
   await get('quote-load-sale').fire('click');assert.equal(loaded.base,297281.18);
+  source.value='salary';await source.fire('change');amountInput.value='1000000';await amountInput.fire('input');
+  await get('quote-load-sale').fire('click');assert.equal(loaded.contribution,76500);
+  await verifyPdfDownload(loaded);
   provider.value='Premedic';await provider.fire('change');
   assert.equal(get('quote-provider-icon').attributes['data-prepaga-brand'],'premedic');
   p.value='AMBA';await p.fire('change');c.value='Directo';await c.fire('change');plan.value='400';await plan.fire('change');
@@ -299,12 +333,20 @@ async function main() {
   const january=JSON.parse(fs.readFileSync('family-rates/Premedic/2027-01.json','utf8'));
   assert.equal(loaded.base,january.groups.AMBA.find(x=>x.name==='400'&&x.category==='Directo').prices.couple1[2]/100);
   await verifyPdfDownload(loaded);
+  // A manually confirmed Premedic direct discount must survive the PDF roundtrip.
+  await get('quote-add-discount').fire('click');
+  const premDiscount=discounts.children[0], [premReason,premType,premField]=premDiscount.children;
+  premReason.value='Bonificacion de prueba';premType.value='amount';await premType.fire('change');
+  premField.children[0].value='1234,56';await premField.children[0].fire('input');
+  await get('quote-load-sale').fire('click');assert.equal(loaded.reductions[0].amount,1234.56);
+  await verifyPdfDownload(loaded);
   month.value='2026-12';await month.fire('change');await get('quote-load-sale').fire('click');
   assert.equal(loaded.source,'Vigentes a Diciembre 2026');
   c.value='Desregulado';await c.fire('change');assert(get('quote-add-discount').classList.contains('hidden'));
   assert.match(promotion.children[0].children[0].children[0].textContent,/suspendidas/i);
   source.value='salary';await source.fire('change');amountInput.value='1000000';await amountInput.fire('input');
   await get('quote-load-sale').fire('click');assert.equal(loaded.contribution,76500);
+  await verifyPdfDownload(loaded);
   provider.value='Omint';await provider.fire('change');assert.equal(discounts.children.length,0);
   assert.equal(get('quote-provider-icon').attributes['data-prepaga-brand'],'omint');
   console.log('Verificados provincias, planes, IVA, PDF, reemplazo del Excel, edición, carpeta vacía y falla de Drive.');
