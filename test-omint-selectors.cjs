@@ -73,6 +73,30 @@ async function verifySalesImport(file, imported) {
   assert.equal(app.parseMoney(form.elements.valor.value,'valor',true),imported.value);
   assert.deepEqual(get('discount-list').children.map(row=>app.parseMoney(row.children[0].children[0].value,'bonificacion',true)),imported.discounts);
 }
+async function verifyTotalAlignment(data,provider) {
+  const pdfjs=await import('./vendor/pdf.min.mjs');
+  const loading=pdfjs.getDocument({data:new Uint8Array(data.slice(0)),useSystemFonts:true});
+  try{
+    const pdf=await loading.promise;
+    for(let i=1;i<=pdf.numPages;i++){
+      const {items}=await (await pdf.getPage(i)).getTextContent();
+      const index=items.findIndex(item=>item.str?.trim()==='TOTAL A PAGAR');
+      if(index<0)continue;
+      const label=items[index],price=items.slice(index+1).find(item=>item.str?.trim());
+      assert.match(price.str.trim(),/^\$/);
+      if(provider==='Premedic'){
+        const labelCenter=label.transform[4]+label.width/2,priceCenter=price.transform[4]+price.width/2;
+        assert.ok(Math.abs(labelCenter-priceCenter)<1,`El total de Premedic debe estar centrado horizontalmente: ${labelCenter} vs ${priceCenter} (${price.str})`);
+      }else{
+        // Helvetica and Helvetica Bold have the same ascender (0.718 em).
+        const middle=item=>item.transform[5]+item.transform[3]*.718/2;
+        assert.ok(Math.abs(middle(label)-middle(price))<1,'La etiqueta y el importe deben estar centrados verticalmente');
+      }
+      return;
+    }
+    assert.fail('No se encontró la fila de total a pagar');
+  }finally{await loading.destroy()}
+}
 async function verifyPdfDownload(quote) {
   let download;
   const link = {click() { download = fetch(this.href); }, remove() {}};
@@ -100,6 +124,7 @@ async function verifyPdfDownload(quote) {
     const {readQuotePdf} = await import('./quote.mjs');
     const file = {name: link.download, size: data.byteLength, arrayBuffer: async () => data.slice(0)};
     const imported = await readQuotePdf(file);
+    await verifyTotalAlignment(data,quote.provider||'Omint');
     assert.equal(imported.name, 'María Pérez');
     assert.equal(imported.provider,quote.provider||'Omint');
     assert.equal(imported.capitas,quote.count);

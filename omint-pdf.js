@@ -19,10 +19,19 @@ async function downloadOmintPdf(quote, clientName) {
   doc.setTitle(filename);let page,y,pageNumber=0;
   function rect(x,b,width,height,fill){page.drawRectangle({x,y:b,width,height,color:fill})}
   function rule(x1,x2,b,fill=line){page.drawLine({start:{x:x1,y:b},end:{x:x2,y:b},thickness:.6,color:fill})}
-  function width(value,size,face=font,max=CW){const natural=face.widthOfTextAtSize(String(value),size);return natural>max?size*max/natural:size}
+  // drawText emits a single text run without pair kerning; measure those actual advances.
+  function advance(value,size,face){return Array.from(String(value)).reduce((sum,char)=>sum+face.widthOfTextAtSize(char,size),0)}
+  function width(value,size,face=font,max=CW){const natural=advance(value,size,face);return natural>max?size*max/natural:size}
   function at(value,x,b,size=13,face=font,fill=ink,max=R-x){value=String(value);size=width(value,size,face,max);page.drawText(value,{x,y:b,size,font:face,color:fill})}
-  function center(value,cx,b,size,face=font,fill=ink,max=CW){size=width(value,size,face,max);at(value,cx-face.widthOfTextAtSize(String(value),size)/2,b,size,face,fill,max)}
-  function right(value,x,b,size=13,face=bold,fill=ink,max=CW){size=width(value,size,face,max);at(value,x-face.widthOfTextAtSize(String(value),size),b,size,face,fill,max)}
+  function center(value,cx,b,size,face=font,fill=ink,max=CW){size=width(value,size,face,max);at(value,cx-advance(value,size,face)/2,b,size,face,fill,max)}
+  function right(value,x,b,size=13,face=bold,fill=ink,max=CW){size=width(value,size,face,max);at(value,x-advance(value,size,face),b,size,face,fill,max)}
+  // Align the visual centers, not the baselines: the price has a larger font.
+  function totalRow(x1,x2,cy,labelSize,priceSize,labelFace,fill,labelMax,priceMax){
+    const label='TOTAL A PAGAR',price=format(quote.total);
+    const ls=width(label,labelSize,labelFace,labelMax),ps=width(price,priceSize,bold,priceMax);
+    at(label,x1,cy-labelFace.heightAtSize(ls,{descender:false})/2,ls,labelFace,fill,labelMax);
+    right(price,x2,cy-bold.heightAtSize(ps,{descender:false})/2,ps,bold,fill,priceMax);
+  }
   function path(ops,fill){page.pushOperators(P.pushGraphicsState(),P.setFillingColor(fill),...ops,P.fill(),P.popGraphicsState())}
   const round=(x,b,w,h,r)=>[P.moveTo(x+r,b),P.lineTo(x+w-r,b),P.appendBezierCurve(x+w,b,x+w,b,x+w,b+r),P.lineTo(x+w,b+h-r),P.appendBezierCurve(x+w,b+h,x+w,b+h,x+w-r,b+h),P.lineTo(x+r,b+h),P.appendBezierCurve(x,b+h,x,b+h,x,b+h-r),P.lineTo(x,b+r),P.appendBezierCurve(x,b,x,b,x+r,b),P.closePath()];
   function rounded(x,b,w,h,r,fill){path(round(x,b,w,h,r),fill)}
@@ -160,7 +169,7 @@ async function downloadOmintPdf(quote, clientName) {
   function priceDetails(){
     const title=doctor?'Tu cuota en detalle':prem?'Valor de la cobertura':'Detalle de la cuota';
     if(doctor){
-      let cursor=0;while(cursor<rows.length){ensure(90);const space=y-48,capacity=Math.max(1,Math.floor((space-56)/31)),n=Math.min(rows.length-cursor,capacity),last=cursor+n===rows.length,h=52+n*31+(last?45:0);if(h>space){nextPage();continue}const b=y-h;rounded(L,b,CW,h,22,white);at(cursor?title+' (continuación)':title,L+23,y-34,22,font,ink,CW-46);let ry=y-57;for(const r of rows.slice(cursor,cursor+n)){at(r.label,L+23,ry,13,font,ink,CW*.62);right(format(r.amount),R-23,ry,13,bold,ink,CW*.30);rule(L+23,R-23,ry-10);ry-=31}if(last){at('TOTAL A PAGAR',L+23,ry-5,13,bold,accent,CW*.5);right(format(quote.total),R-23,ry-5,22,bold,accent,CW*.45)}y=b-18;cursor+=n;}
+      let cursor=0;while(cursor<rows.length){ensure(90);const space=y-48,capacity=Math.max(1,Math.floor((space-56)/31)),n=Math.min(rows.length-cursor,capacity),last=cursor+n===rows.length,h=52+n*31+(last?45:0);if(h>space){nextPage();continue}const b=y-h;rounded(L,b,CW,h,22,white);at(cursor?title+' (continuación)':title,L+23,y-34,22,font,ink,CW-46);let ry=y-57;for(const r of rows.slice(cursor,cursor+n)){at(r.label,L+23,ry,13,font,ink,CW*.62);right(format(r.amount),R-23,ry,13,bold,ink,CW*.30);rule(L+23,R-23,ry-10);ry-=31}if(last)totalRow(L+23,R-23,ry+3,13,22,bold,accent,CW*.5,CW*.45);y=b-18;cursor+=n;}
     }else{heading(title);for(const r of rows){ensure(34);at(r.label,L,y-12,14,font,ink,CW*.65);right(format(r.amount),R,y-12,15,bold,ink,CW*.33);rule(L,R,y-22);y-=29}y-=5;}
   }
   const notes=quote.family?[
@@ -172,7 +181,7 @@ async function downloadOmintPdf(quote, clientName) {
     const noteLines=notes.flatMap(n=>wrap(n,10,CW-8)),noteHeight=noteLines.length*13+30;
     if(prem){const h=noteHeight+106;ensure(h+6);const top=Math.min(y-6,Math.max(h+18,186));path([P.moveTo(0,0),P.lineTo(W,0),P.lineTo(W,top-39),P.appendBezierCurve(W,top+14,0,top+14,0,top-39),P.closePath()],color('00554f'));center('TOTAL A PAGAR',W/2,top-33,11,bold,color('a6e4d7'));center(format(quote.total),W/2,top-83,42,serif,white,CW);center('Condiciones comerciales',W/2,top-113,12,bold,white);let b=top-132;for(const n of noteLines){center(n,W/2,b,10,font,white,CW);b-=13;}}
     else if(doctor){if(y-(noteLines.length*13+18)<20)nextPage();y=Math.min(y-4,noteHeight+35);at('Condiciones comerciales',L,y,12,bold);y-=17;for(const n of noteLines){at(n,L,y,10,font,muted);y-=13}}
-    else{const h=noteHeight+70;ensure(h);const top=Math.min(y-4,h+30);gradient(0,top-67,W,67,'19235f','3446a7');rect(0,top-67,8,67,color('b4b1f3'));at('TOTAL A PAGAR',L,top-40,14,font,white,CW*.39);right(format(quote.total),R,top-40,35,bold,white,CW*.59);let b=top-88;at('Condiciones comerciales',L,b,12,bold);b-=17;for(const n of noteLines){at(n,L,b,10,font,muted);b-=13}}
+    else{const h=noteHeight+70;ensure(h);const top=Math.min(y-4,h+30);gradient(0,top-67,W,67,'19235f','3446a7');rect(0,top-67,8,67,color('b4b1f3'));totalRow(L,R,top-33.5,14,35,font,white,CW*.39,CW*.59);let b=top-88;at('Condiciones comerciales',L,b,12,bold);b-=17;for(const n of noteLines){at(n,L,b,10,font,muted);b-=13}}
   }
   nextPage();meta();people();familyDetails();priceDetails();footer();
   const bytes=await doc.save({useObjectStreams:false});
